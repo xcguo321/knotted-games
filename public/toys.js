@@ -1,4 +1,4 @@
-// Everything the stage is made of: cotton cord, ten lacquered animals, brass, and the title.
+// Everything the stage is made of: cotton cord, ten felt animals, brass, and the title.
 import * as THREE from './three.js';
 
 // ---------- cord ----------
@@ -29,16 +29,18 @@ export function cordMaterial(color) {
   return dyed[color] = dyed[color] || new THREE.MeshPhysicalMaterial({ color, ...tex, normalScale: new THREE.Vector2(1.1, 1.1), roughness: .82, sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#fff'), .5) });
 }
 
+let mixed; const dyedCord = () => { if (!mixed) { mixed = cordMaterial('#ffffff').clone(); mixed.vertexColors = true; } return mixed; };
+
 const R = 10; // sides of the tube
 // A tube that can grow. Points are [x, y, z]. The three strands are real bumps, so the edge is not a straight line.
 export class Cord {
-  constructor(max, radius, color, lay = 5.2) {
+  constructor(max, radius, color, lay = 5.2, dye) { // dye: colors that run into each other from one end to the other
     this.max = max; this.r = radius; this.lay = lay * radius; this.n = 0;
     const g = this.geo = new THREE.BufferGeometry(), V = max * (R + 1), idx = new Uint32Array((max - 1) * R * 6);
     for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new THREE.BufferAttribute(new Float32Array(V * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     for (let i = 0, o = 0; i < max - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx[o++] = a; idx[o++] = a + 1; idx[o++] = b; idx[o++] = b; idx[o++] = a + 1; idx[o++] = b + 1; }
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setDrawRange(0, 0);
-    this.mesh = new THREE.Mesh(g, cordMaterial(color)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    this.mesh = new THREE.Mesh(g, dye ? dyedCord() : cordMaterial(color)); if (dye) { const c = new Float32Array(V * 3), l = dye.map(x => new THREE.Color(x)), m = new THREE.Color(); for (let i = 0; i < max; i++) { const f = i / (max - 1) * (l.length - 1), k = Math.min(l.length - 2, Math.floor(f)); m.copy(l[k]).lerp(l[k + 1], f - k); for (let j = 0; j <= R; j++) m.toArray(c, (i * (R + 1) + j) * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); } this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
   }
   // Lay the cord along the points. from: the first ring that changed. taper: rings that get thinner at the tip.
   lay_(pts, from = 0, taper = 2) {
@@ -77,8 +79,37 @@ export function weaveOver(pts, r, first = 1) {
   return pts;
 }
 
+// ---------- felt ----------
+// Thousands of short wool fibres pressed flat. Drawn once and shared by the animals and the drawing board.
+let fibres;
+export function felt(size) {
+  fibres = fibres || press(); const t = fibres.clone(); t.repeat.set(size, size); t.needsUpdate = true; return t;
+}
+function press() {
+  const n = 256, d = new Uint8Array(n * n * 4); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, h = new Float32Array(n * n);
+  for (let k = 0; k < 5200; k++) { let x = rnd() * n, y = rnd() * n, a = rnd() * 6.28; const v = rnd(); for (let i = 0; i < 16; i++) { h[((y | 0) & 255) * n + ((x | 0) & 255)] += .3 * v; a += (rnd() - .5) * .7; x += Math.cos(a) + n; y += Math.sin(a) + n; } }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const g = (i, j) => h[((j + n) & 255) * n + ((i + n) & 255)], dx = g(x - 1, y) - g(x + 1, y), dy = g(x, y - 1) - g(x, y + 1), l = Math.hypot(dx, dy, 1.6), i = (y * n + x) * 4; d[i] = (dx / l * .5 + .5) * 255; d[i + 1] = (dy / l * .5 + .5) * 255; d[i + 2] = (1.6 / l * .5 + .5) * 255; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
+// ---------- boards ----------
+// A square with round corners, and a board that swings down on its cords when a game needs it and drops away afterwards.
+export const round = (w, r) => { const s = new THREE.Shape(), a = w / 2; s.moveTo(-a + r, -a); s.lineTo(a - r, -a); s.quadraticCurveTo(a, -a, a, -a + r); s.lineTo(a, a - r); s.quadraticCurveTo(a, a, a - r, a); s.lineTo(-a + r, a); s.quadraticCurveTo(-a, a, -a, a - r); s.lineTo(-a, -a + r); s.quadraticCurveTo(-a, -a, -a + r, -a); return s; };
+export class Panel {
+  constructor(scene, dirty) { this.dirty = dirty; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.y = 0; this.v = 0; this.tilt = 0; this.vt = 0; this.on = false; }
+  place(r) { // r: the box on the page, or null when the board is not on this screen
+    if (!r || !r.w) { if (this.on) { this.on = false; this.out = 0; } return; }
+    if (!this.built) this.build(); this.size = r.w; this.x = r.wx(r.cx); this.to = r.wy(r.cy); if (!this.on) { this.on = true; if (!this.g.visible) { this.y = this.to + r.w * 1.6 + 200; this.v = 0; this.vt = .5; } this.g.visible = true; }
+  }
+  move(dt) { // true while it moves
+    let busy = false; if (this.on) { this.v += ((this.to - this.y) * 88 - this.v * 12.5) * dt; this.y += this.v * dt; this.vt += (-30 * this.tilt - 2.6 * this.vt) * dt; this.tilt += this.vt * dt; if (Math.abs(this.to - this.y) + Math.abs(this.v) > .08 || Math.abs(this.tilt) + Math.abs(this.vt) > .0006) busy = true; else { this.y = this.to; this.v = this.tilt = this.vt = 0; } }
+    else if (this.g.visible) { this.out += dt; this.y += this.out * 5200 * dt; busy = true; if (this.out > .75) { this.g.visible = false; this.wipe(); } }
+    this.g.position.set(this.x || 0, this.y, 0); this.g.scale.setScalar(this.size / 1000); this.g.rotation.z = this.tilt * .05; this.g.rotation.x = Math.max(-.3, Math.min(.3, -this.v * .00022)); return busy;
+  }
+}
+
 // ---------- animals ----------
-// Ten painted, lacquered animals. Each one is an egg with a hand-painted face, plus ears or a beak.
+// Ten felt animals. Each one is an egg with a sewn face and shiny bead eyes, plus ears or a beak.
 export const COLORS = ['#E8702A', '#F3EBDD', '#58A84B', '#5B62B8', '#E86F8E', '#9A5F35', '#8896A5', '#F4BC2E', '#F0B9C0', '#2F79BD'];
 const INK = '#1B1013', S = 512, sph = (r, a = 28, b = 20) => new THREE.SphereGeometry(r, a, b);
 
@@ -107,6 +138,11 @@ function skin(i) {
   const k = document.createElement('canvas'); k.width = k.height = S; const c = k.getContext('2d'); c.fillStyle = COLORS[i]; c.fillRect(0, 0, S, S); c.translate(S / 2, S / 2); PAINT[i](P(c));
   const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+// Only the eyes and noses are glossy, like beads.
+function beads(i) {
+  const k = document.createElement('canvas'); k.width = k.height = S / 2; const c = k.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, S, S); c.scale(.5, .5); c.translate(S / 2, S / 2);
+  const p = P(c), el = p.el; p.path = () => p; p.el = (x, y, rx, ry, f, a) => el.call(p, x, y, rx, ry, (f === INK && rx < 42) || f.startsWith('#fff') ? '#fff' : '#000', a); PAINT[i](p); const t = new THREE.CanvasTexture(k); t.anisotropy = 4; return t;
+}
 
 // ---------- shapes ----------
 // The egg is 1 tall. The front half takes the painted face, the back stays plain.
@@ -118,15 +154,16 @@ function egg() {
 }
 // A soft pointed ear.
 function ear(w, h, d = .5) { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(w * Math.pow(1 - t, .62) * (1 - .12 * t), h * (1 - Math.pow(1 - t, 1.5)))); } pts[14].x = 0; const g = new THREE.LatheGeometry(pts, 22); g.scale(1, 1, d); return g; }
-const mats = {}; const lac = (c, o) => mats[c + JSON.stringify(o || '')] = mats[c + JSON.stringify(o || '')] || new THREE.MeshPhysicalMaterial({ color: c, roughness: .42, clearcoat: 1, clearcoatRoughness: .12, ...o });
+const wool = (c, n = 1.6) => ({ roughness: .96, normalMap: felt(n), normalScale: new THREE.Vector2(.5, .5), sheen: .55, sheenRoughness: .55, sheenColor: new THREE.Color(c).lerp(new THREE.Color('#fff'), .55) });
+const mats = {}; const lac = (c, o) => mats[c + JSON.stringify(o || '')] = mats[c + JSON.stringify(o || '')] || new THREE.MeshPhysicalMaterial({ color: c, ...(c === INK || c === '#fff' ? { roughness: .3, clearcoat: 1, clearcoatRoughness: .1 } : wool(c)), ...o });
 export const brass = () => mats.brass = mats.brass || new THREE.MeshStandardMaterial({ color: '#E5B354', metalness: 1, roughness: .22 });
 let EGG;
 export function toy(i) {
-  EGG = EGG || egg(); const g = new THREE.Group(), C = COLORS[i], body = new THREE.Mesh(EGG, new THREE.MeshPhysicalMaterial({ map: skin(i), roughness: .42, clearcoat: 1, clearcoatRoughness: .12 }));
+  EGG = EGG || egg(); const g = new THREE.Group(), C = COLORS[i], body = new THREE.Mesh(EGG, new THREE.MeshPhysicalMaterial({ ...wool(C, 2.4), color: '#fff', map: skin(i), clearcoat: 1, clearcoatMap: beads(i), clearcoatRoughness: .06 }));
   const put = (geo, mat, x, y, z, rz = 0, rx = 0, s) => { const m = new THREE.Mesh(geo, typeof mat === 'string' ? lac(mat) : mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); if (s) m.scale.set(...s); g.add(m); return m; }, two = (f) => { f(-1); f(1); };
   g.add(body);
   if (i === 0) two(s => { put(ear(.135, .27), C, s * .2, .33, 0, -s * .3); put(ear(.085, .17, .3), '#3A2019', s * .213, .36, .05, -s * .3); });
-  if (i === 1) two(s => { put(sph(.115), INK, s * .255, .4, -.02, 0, 0, [1, 1, .7]); put(sph(.19), INK, s * .415, -.12, .03, s * .26, 0, [.36, 1.12, .7]); put(sph(.13), INK, s * .19, -.42, .15, 0, .5, [1.05, .62, 1]); });
+  if (i === 1) two(s => { const c = '#33262A'; put(sph(.115), c, s * .255, .4, -.02, 0, 0, [1, 1, .7]); put(sph(.19), c, s * .415, -.12, .03, s * .26, 0, [.36, 1.12, .7]); put(sph(.13), c, s * .19, -.42, .15, 0, .5, [1.05, .62, 1]); });
   if (i === 2) two(s => { put(sph(.15), C, s * .21, .37, .04); put(sph(.105), '#FFFDF5', s * .215, .4, .115); put(sph(.062), INK, s * .212, .405, .185); put(sph(.018), '#fff', s * .212 + .025, .43, .24); });
   if (i === 3) two(s => { put(ear(.13, .24), C, s * .22, .33, 0, -s * .34); put(ear(.08, .15, .3), '#F2A6B8', s * .232, .355, .05, -s * .34); });
   if (i === 4) two(s => put(ear(.12, .19, .55), C, s * .235, .35, .05, -s * .75, .5));
@@ -139,6 +176,50 @@ export function toy(i) {
 }
 // The brass ring and cap that hold a toy on its cord.
 export function ring(r = .062, t = .017) { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.TorusGeometry(r, t, 14, 36), brass()), b = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .035, 24), brass()); a.position.y = .55; b.position.y = .497; g.add(a, b); g.traverse(m => { if (m.isMesh) m.castShadow = true; }); return g; }
+
+// ---------- the Gomoku board ----------
+// A slab of warm wood hung from two cords, slate and shell stones, and a red cord through the winning five.
+// It is 1000 by 1000, like the drawing board. boards.js uses the same edge (.064) to find the spot under a finger.
+const EDGE = 64, GAP = (1000 - EDGE * 2) / 14, SIZE = GAP * .465, spot = n => [EDGE + n % 15 * GAP - 500, 500 - EDGE - Math.floor(n / 15) * GAP];
+
+function wood() {
+  const S = 1024, k = document.createElement('canvas'); k.width = k.height = S; const c = k.getContext('2d'); let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = '#E9BE84'; c.fillRect(0, 0, S, S); for (let i = 0; i < 7; i++) { const x = i * S / 6.4, g = c.createLinearGradient(x, 0, x + S / 6.4, 0), a = .05 + rnd() * .09; g.addColorStop(0, `rgba(160,92,40,${a})`); g.addColorStop(.5, 'rgba(255,226,170,.10)'); g.addColorStop(1, `rgba(160,92,40,${a})`); c.fillStyle = g; c.fillRect(x, 0, S / 6.4, S); }
+  for (let i = 0; i < 190; i++) { let x = rnd() * S; const w = 6 + rnd() * 16, f = 1 + rnd() * 2, p = rnd() * 6; c.strokeStyle = `rgba(${rnd() < .75 ? '132,74,32' : '255,232,186'},${.05 + rnd() * .13})`; c.lineWidth = .6 + rnd() * 2; c.beginPath(); for (let y = 0; y <= S; y += 32) c.lineTo(x + Math.sin(y / S * 3.1 * f + p) * w, y); c.stroke(); }
+  const at = i => (EDGE + i * GAP) / 1000 * S; c.strokeStyle = 'rgba(92,52,28,.86)'; c.lineWidth = 2.4; for (let i = 0; i < 15; i++) { c.beginPath(); c.moveTo(at(i), at(0)); c.lineTo(at(i), at(14)); c.moveTo(at(0), at(i)); c.lineTo(at(14), at(i)); c.stroke(); } c.lineWidth = 5; c.strokeRect(at(0), at(0), at(14) - at(0), at(14) - at(0));
+  c.fillStyle = 'rgba(92,52,28,.95)'; for (const [x, y] of [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]) { c.beginPath(); c.arc(at(x), at(y), 7.5, 0, 7); c.fill(); }
+  const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / 1000, 1 / 1000); t.offset.set(.5, .5); return t;
+}
+
+export class Goban extends Panel {
+  constructor(scene, dirty) { super(scene, dirty); this.set = []; this.line = null; this.o = new THREE.Object3D(); }
+  build() {
+    const geo = new THREE.ExtrudeGeometry(round(1000, 40), { depth: 34, bevelThickness: 12, bevelSize: 12, bevelSegments: 5, curveSegments: 10 }), slab = new THREE.Mesh(geo, [new THREE.MeshPhysicalMaterial({ map: wood(), roughness: .56, clearcoat: .25, clearcoatRoughness: .4 }), new THREE.MeshStandardMaterial({ color: '#D8A262', roughness: .6 })]); slab.position.z = -46; slab.castShadow = slab.receiveShadow = true; this.g.add(slab);
+    for (const s of [-1, 1]) { const pts = []; for (let i = 0; i < 60; i++) pts.push([s * 340, 500 + i * 55, -26]); const c = new Cord(60, 11, '#FFF6E4'); c.lay_(pts, 0, 0); this.g.add(c.mesh); }
+    const pebble = new THREE.SphereGeometry(SIZE, 30, 18); pebble.scale(1, 1, .42); this.mats = [new THREE.MeshPhysicalMaterial({ color: '#33282C', roughness: .5, clearcoat: .35, clearcoatRoughness: .35 }), new THREE.MeshPhysicalMaterial({ color: '#FFFFFF', roughness: .34, clearcoat: .7, clearcoatRoughness: .2 })];
+    this.stones = this.mats.map(m => { const x = new THREE.InstancedMesh(pebble, m, 113); x.count = 0; x.castShadow = x.receiveShadow = true; x.frustumCulled = false; this.g.add(x); return x; });
+    this.ghost = new THREE.Mesh(pebble, null); this.ghostM = this.mats.map(m => { const x = m.clone(); x.transparent = true; x.opacity = .66; return x; }); this.ghost.visible = false; this.g.add(this.ghost); const beam = new THREE.MeshBasicMaterial({ color: '#C94A40', transparent: true, opacity: .5, depthWrite: false });
+    this.cross = [new THREE.Mesh(new THREE.PlaneGeometry(1000 - EDGE * 2, 7), beam), new THREE.Mesh(new THREE.PlaneGeometry(7, 1000 - EDGE * 2), beam)]; this.cross.forEach(c => { c.position.z = 1.2; c.visible = false; this.g.add(c); });
+    this.dot = new THREE.Mesh(new THREE.SphereGeometry(6.5, 16, 10), new THREE.MeshStandardMaterial({ color: '#D6473C', roughness: .5 })); this.dot.scale.z = .5; this.dot.visible = false; this.g.add(this.dot); this.built = true;
+  }
+  show(d) { // mv: every stone so far, g: the spot you are thinking about, line: the winning five
+    if (!this.built) return; const mv = d.mv, same = this.set.every((s, i) => s.n === mv[i]) && mv.length >= this.set.length; if (!same) this.set = []; const fresh = same && this.set.length > 0 || mv.length === 1;
+    for (let i = this.set.length; i < mv.length; i++) this.set.push({ n: mv[i], t: fresh ? 0 : 1 }); this.mark = mv.length ? mv[mv.length - 1] : null; const g = d.g; this.ghost.visible = g != null; this.cross.forEach(c => { c.visible = g != null; });
+    if (g != null) { const [x, y] = spot(g); this.ghost.material = this.ghostM[mv.length % 2]; this.ghost.position.set(x, y, SIZE * .42 + 2); this.cross[0].position.set(0, y, 1.2); this.cross[1].position.set(x, 0, 1.2); }
+    if (!d.line && this.line) { this.g.remove(this.line.mesh); this.line.geo.dispose(); this.line = null; }
+    if (d.line && !this.line) { const a = spot(d.line[0]), b = spot(d.line[d.line.length - 1]), n = d.line.length - 1, dx = (b[0] - a[0]) / n, dy = (b[1] - a[1]) / n, pts = []; for (let i = 0; i <= 130; i++) { const u = -.62 + i / 130 * (n + 1.24); pts.push([a[0] + dx * u, a[1] + dy * u, SIZE * .84 + 7 - 13 * Math.pow(Math.sin(u * Math.PI), 2)]); } this.line = new Cord(131, 8.5, '#C2504A'); this.line.lay_(pts); this.line.show(0, 0); this.line.t = -.55; this.g.add(this.line.mesh); }
+    this.lay(); this.dirty();
+  }
+  lay() {
+    const c = [0, 0], o = this.o; this.set.forEach((s, i) => { const [x, y] = spot(s.n), u = Math.min(1, s.t), up = u < 1 ? 230 * Math.pow(1 - u, 2) + 9 * Math.sin(u * Math.PI) * (1 - u) : 0; o.position.set(x, y, SIZE * .42 + up); o.rotation.z = i * 1.7; o.scale.setScalar(1 + (1 - u) * .25); o.updateMatrix(); this.stones[i % 2].setMatrixAt(c[i % 2]++, o.matrix); });
+    this.stones.forEach((m, i) => { m.count = c[i]; m.instanceMatrix.needsUpdate = true; }); const last = this.set[this.set.length - 1]; this.dot.visible = !!last && !this.line && last.t >= 1; if (this.dot.visible) { const [x, y] = spot(last.n); this.dot.position.set(x, y, SIZE * .84 + 1); }
+  }
+  wipe() { this.set = []; if (this.line) { this.g.remove(this.line.mesh); this.line.geo.dispose(); this.line = null; } if (this.built) this.lay(); }
+  step(dt) {
+    if (!this.built) return false; let busy = this.move(dt); const f = this.set.filter(s => s.t < 1); if (f.length) { f.forEach(s => { s.t = Math.min(1, s.t + dt / .2); }); this.lay(); busy = true; }
+    if (this.line && this.line.t < 1) { this.line.t += dt / .75; const u = Math.max(0, Math.min(1, this.line.t)); this.line.show(0, (1 - Math.pow(1 - u, 3)) * 131); busy = true; } return busy;
+  }
+}
 
 // ---------- the title ----------
 // The word "knotted", written with a single cord. The x-height is 1. It comes down from the ceiling and ends under the word.
