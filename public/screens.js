@@ -15,9 +15,10 @@ const duo = (a, b) => U.mode === 'tv' && b ? `<div class="duo"><div>${a}</div><d
 const nextBtn = (v, k = 'next') => boss(v) ? btn('next', v.n >= (v.total || v.set.rounds) && k !== 'nextclue' ? t('results') : t(k)) : `<p class="note">${t('waiting')} ${nm(v, v.lead)}</p>`;
 // Everyone we are waiting for is bright. The rest have already answered.
 const waits = (v, ids) => `<div class="faces">${(ids || here(v).map(p => p.id)).map(i => `<div class="${v.pend.includes(i) ? '' : 'dim'}">${pic(pl(v, i).av, 3.4)}<span>${nm(v, i)}</span></div>`).join('')}</div>`;
-const waitFoot = v => (U.mode === 'net' ? `<div class="shouts">${T.rx[li()].map((x, i) => i < 2 && !['bet', 'closest', 'survey'].includes(v.set.game) ? '' : txt('react', x, `data-v="${i}"`)).join('')}</div>` : '') + (boss(v) && U.mode !== 'local' ? txt('next', t('skip')) : '');
+const waitFoot = v => (U.mode === 'net' ? `<div class="shouts">${T.rx[li()].map((x, i) => i < 2 && !['bet', 'closest'].includes(v.set.game) ? '' : txt('react', x, `data-v="${i}"`)).join('')}</div>` : '') + (boss(v) && U.mode !== 'local' ? txt('next', t('skip')) : '');
 const wait = (v, top, ids) => page(v, top + `<p class="lead">${t('waiting')}</p>` + waits(v, ids), waitFoot(v));
-const ask = (q, sm) => `<h2 class="q ${sm ? 'sm' : ''}">${tr(q)}${U.mode === 'tv' ? `<small>${q[1 - li()]}</small>` : ''}</h2>`;
+const twin = () => U.mode === 'tv' || U.both, also = q => twin() ? `<small>${q[1 - li()]}</small>` : ''; // questions in both languages: always on the TV, and on every phone that asks for it
+const ask = (q, sm) => `<h2 class="q ${sm ? 'sm' : ''}">${tr(q)}${also(q)}</h2>`;
 const seg = (a, list, cur, f, more = '') => `<div class="seg" role="group">${list.map(x => `<button class="${x === cur ? 'on' : ''}" data-a="${a}" ${more} data-v='${JSON.stringify(x)}' aria-pressed="${x === cur}">${f(x)}</button>`).join('')}</div>`;
 
 // ---------- home ----------
@@ -34,16 +35,17 @@ function hangs(rows, one, big) {
 }
 const inRows = (l, max) => l.length <= max ? [l] : [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))];
 const cast = v => hangs(inRows(v.players.concat(boss(v) && v.players.length < K.MAX ? [null] : []), U.mode === 'tv' ? 6 : document.documentElement.classList.contains('wide') ? 7 : 4), (p, on) => p ? `<button class="one ${p.on || p.bot ? '' : 'off'} ${v.set.teams ? 't' + p.team : ''}" data-a="edit" data-v="${p.id}">${spot(p, on)}<span>${esc(p.name)}</span></button>` : `<button class="one" data-a="add"><i class="spot plus">${ico('plus', 3.4)}</i><span>${t('add')}</span></button>`);
-const ORDER = ['draw', 'relay', 'poker', 'hue', 'race', 'gomoku', 'mid', 'bet', 'closest', 'survey', 'untangle', 'math'];
+const ORDER = ['draw', 'relay', 'rank', 'survey', 'punch', 'plot', 'legit', 'poker', 'hue', 'race', 'gomoku', 'mid', 'bet', 'closest', 'untangle', 'math'];
+const range = g => { const a = K.GAMES[g].min, b = K.most(g); return t('folks', { n: a + (li() ? ' 到 ' : ' to ') + b }); }, noway = (v, g) => (g === 'math' && sharing(v) && 'solo') || (K.GAMES[g].rooms && v.local && 'rooms_') || ''; // how many can play, and why a game cannot be played on this phone
 const picker = v => {
-  if (v.plan) return `<div class="pick"><span></span><h2>${t('tour_')}</h2><span></span><p>${v.plan.map(g => t('g_' + g)).join(li() ? '、' : ', ')}</p>${trail({ ev: v.plan })}${boss(v) ? txt('tour', ico('trophy', 1.3) + t('tourchange')) : ''}</div>`;
-  const g = v.set.game, mode = g === 'race' && v.set.mode !== 'classic' ? '_' + v.set.mode : ''; return `<div class="pick" data-swipe>${boss(v) ? ib('step', 'left', t('prev_'), 'data-v="-1"') : '<span></span>'}<h2>${t('g_' + g)}</h2>${boss(v) ? ib('step', 'right', t('next_'), 'data-v="1"') : ''}<p>${t(g === 'math' && sharing(v) ? 'solo' : 'd_' + g + mode)}</p>${boss(v) ? txt('games', ico('grid', 1.2) + t('allgames', { n: ORDER.length })) : ''}</div>`;
+  if (v.plan) return `<div class="pick"><span></span><h2>${t('tour_')}</h2><span></span><p>${v.plan.map(g => t('g_' + g) + (K.FUN.includes(g) ? ` <i>(${t('tourfun')})</i>` : '')).join(li() ? '、' : ', ')}</p>${trail({ ev: v.plan })}${boss(v) ? txt('tour', ico('trophy', 1.3) + t('tourchange')) : ''}</div>`;
+  const g = v.set.game, mode = g === 'race' && v.set.mode !== 'classic' ? '_' + v.set.mode : ''; return `<div class="pick" data-swipe>${boss(v) ? ib('step', 'left', t('prev_'), 'data-v="-1"') : '<span></span>'}<h2>${t('g_' + g)}</h2>${boss(v) ? ib('step', 'right', t('next_'), 'data-v="1"') : ''}<p>${t(noway(v, g) || 'd_' + g + mode)}</p>${boss(v) ? txt('games', ico('grid', 1.2) + t('allgames', { n: ORDER.length })) : ''}</div>`;
 };
 const joinURL = c => location.origin + '/?room=' + c;
 function qr(c) { if (!window.qrcode) return ''; const q = window.qrcode(0, 'M'); q.addData(joinURL(c)); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 10, scalable: true })}</div>`; }
 function lobby(v) {
-  const need = v.plan ? 2 : K.GAMES[v.set.game].min, few = here(v).length < need, no = !v.plan && v.set.game === 'math' && sharing(v), tv = U.mode === 'tv';
-  const foot = boss(v) ? btn('start', few ? t(v.plan ? 'tourmin' : 'few', { n: need }) : t(v.plan ? 'tourstart' : 'start'), '', few || no ? 'disabled' : '') + (v.plan ? '' : txt('setup', t('setup'))) : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`, top = `<header class="bar">${ib('menu', 'menu', t('menu'))}${chatBtn()}<span class="sp"></span>`;
+  const g = v.set.game, n = here(v).length, need = v.plan ? 2 : K.GAMES[g].min, few = n < need, many = !v.plan && n > K.most(g), no = !v.plan && noway(v, g), tv = U.mode === 'tv';
+  const foot = boss(v) ? btn('start', few ? t(v.plan ? 'tourmin' : 'few', { n: need }) : many ? t('upto', { n: K.most(g) }) : t(v.plan ? 'tourstart' : 'start'), '', few || many || no ? 'disabled' : '') + (v.plan ? '' : txt('setup', t('setup'))) : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`, top = `<header class="bar">${ib('menu', 'menu', t('menu'))}${chatBtn()}<span class="sp"></span>`;
   if (tv) return `<div class="col">${top}</header><div class="main"><div class="tvlobby"><div class="tvcode"><div class="code"><b>${v.code}</b></div>${qr(v.code)}<p class="lead">${t('scan', { u: esc(location.host) })}</p></div><div>${cast(v)}${picker(v)}<div class="foot">${foot}</div></div></div></div></div>`;
   return `<div class="col lobby">${top}${v.code ? `<button class="txt" data-a="invite" style="display:flex;align-items:center;gap:.45rem;color:var(--text);margin-right:-.6rem">${t('send_')}${ico('share', 1.35)}</button>` : txt('lang', li() ? 'English' : '中文', `data-v="${li() ? 'en' : 'zh'}"`)}</header>
     <div class="main">${v.code ? `<button class="code" data-a="code"><b>${v.code}</b><small>${t('invite_')}</small></button>` : `<p class="lead">${t('tapname')}</p>`}${cast(v)}${picker(v)}</div><div class="foot">${foot}</div></div>`;
@@ -74,16 +76,16 @@ function guess(v) {
 
 // ---------- betting ----------
 const said = v => `<div class="author">${pic(pl(v, v.R.g).av, 4.2)}<div>${v.R.house ? t('housed') : t('guessed', { n: nm(v, v.R.g) })}<b>${plainUnit(v.R.guess, v.R.card)}</b></div></div>`;
-const BETS = s => s ? [[2, 'muchmore', 'by15', 'up2'], [1, 'higher', 'p1', 'up'], [-1, 'lower', 'p1', 'dn'], [-2, 'muchless', 'by15b', 'dn2']] : [[1, 'more', 'p1', 'up'], [0, 'same', 'p3', 'eq'], [-1, 'less', 'p1', 'dn']];
-const betName = (b, s) => t(BETS(s).find(x => x[0] === b)[1]);
+const BETS = [[1, 'more', 'p1', 'up'], [0, 'same', 'p3', 'eq'], [-1, 'less', 'p1', 'dn']];
+const betName = b => t(BETS.find(x => x[0] === b)[1]);
 function bet(v) {
-  const sv = v.set.game === 'survey', c = v.R.card, top = ask(c.q) + said(v);
-  if (v.pend.includes(v.me)) return page(v, top + `<p class="say">${t('realis')}</p><div class="opts">${BETS(sv).map(b => `<button data-a="bet" data-v="${b[0]}">${ico(b[3], 1.9)}<span>${t(b[1])}<small>${t(b[2])}${b[0] === 0 ? (li() ? '，' : '. ') + (c.tol ? t('spotw', { n: cnum(c.tol, 'n') }) : t('exactw')) : ''}</small></span></button>`).join('')}</div>`);
-  return wait(v, top + (v.R.mine != null ? `<p class="say">${t('locked')}: ${betName(v.R.mine, sv)}</p>` : ''), here(v).filter(p => p.id !== v.R.g).map(p => p.id));
+  const c = v.R.card, top = ask(c.q) + said(v);
+  if (v.pend.includes(v.me)) return page(v, top + `<p class="say">${t('realis')}</p><div class="opts">${BETS.map(b => `<button data-a="bet" data-v="${b[0]}">${ico(b[3], 1.9)}<span>${t(b[1])}<small>${t(b[2])}${b[0] === 0 ? (li() ? '，' : '. ') + (c.tol ? t('spotw', { n: cnum(c.tol, 'n') }) : t('exactw')) : ''}</small></span></button>`).join('')}</div>`);
+  return wait(v, top + (v.R.mine != null ? `<p class="say">${t('locked')}: ${betName(v.R.mine)}</p>` : ''), here(v).filter(p => p.id !== v.R.g).map(p => p.id));
 }
 function tableBet(v) {
-  const sv = v.set.game === 'survey', d = U.d.tb || {}, hs = v.pend.filter(i => !pl(v, i).bot);
-  return page(v, ask(v.R.card.q, true) + said(v) + `<p class="say">${t('tablebet')}</p><div class="rows">${hs.map(i => `<div class="row">${pic(pl(v, i).av, 2.4)}<div>${nm(v, i)}</div><div class="seg" style="flex:0 1 ${sv ? 12 : 13.5}rem">${BETS(sv).map(b => `<button class="${d[i] === b[0] ? 'on' : ''}" data-a="tb" data-w="${i}" data-v="${b[0]}" aria-label="${t(b[1])}" style="display:grid;place-items:center">${ico(b[3], 1.3)}</button>`).join('')}</div></div>`).join('')}</div>${sv ? `<p class="lead">${t('by15t')}</p>` : ''}`, btn('tblock', t('lockbets'), '', hs.every(i => d[i] != null) ? '' : 'disabled'));
+  const d = U.d.tb || {}, hs = v.pend.filter(i => !pl(v, i).bot);
+  return page(v, ask(v.R.card.q, true) + said(v) + `<p class="say">${t('tablebet')}</p><div class="rows">${hs.map(i => `<div class="row">${pic(pl(v, i).av, 2.4)}<div>${nm(v, i)}</div><div class="seg" style="flex:0 1 13.5rem">${BETS.map(b => `<button class="${d[i] === b[0] ? 'on' : ''}" data-a="tb" data-w="${i}" data-v="${b[0]}" aria-label="${t(b[1])}" style="display:grid;place-items:center">${ico(b[3], 1.3)}</button>`).join('')}</div></div>`).join('')}</div>`, btn('tblock', t('lockbets'), '', hs.every(i => d[i] != null) ? '' : 'disabled'));
 }
 
 // ---------- the answer ----------
@@ -107,16 +109,7 @@ function measure(marks, ans, c) {
 function reveal(v) {
   const R = v.R;
   if (R.steps) return page(v, duo(`<h2 class="chain" style="font-size:1.35rem">${R.steps.map((x, i) => `<span>${i ? `${op(x[0])} ${x[1]} <i>= ${x[2]}</i>` : x}</span>`).join('')}</h2><div class="ans" data-count="${R.a}" data-k="n">${R.a}</div>`, rows(v, p => R.in[p.id] ? `${R.in[p.id].v} (${t('sec', { n: R.in[p.id].s })})` : t('noanswer'))), nextBtn(v));
-  const c = R.card, marks = Object.keys(R.in).filter(i => !(R.house && i === R.g)).map(i => ({ id: i, v: R.in[i], av: pl(v, i).av })), sv = v.set.game === 'survey';
+  const c = R.card, marks = Object.keys(R.in).filter(i => !(R.house && i === R.g)).map(i => ({ id: i, v: R.in[i], av: pl(v, i).av }));
   const a = ask(c.q, true) + measure(marks, c.a, c) + `<div class="ans"><span data-count="${c.a}" data-k="${c.k}">${cnum(c.a, c.k)}</span>${tail(c) == null ? `<em>${esc(tr(c.u))}</em>` : tail(c)}</div><p class="fact late">${tr(c.f)}</p>`;
-  return page(v, duo(a, rows(v, p => R.in[p.id] != null && !(R.house && p.id === R.g) ? plainUnit(R.in[p.id], c) : R.bets[p.id] != null ? betName(R.bets[p.id], sv) : t('noanswer'))), nextBtn(v), 'stack');
-}
-function final(v) {
-  const o = v.R.top.o, me = v.pend.includes(v.me), d = U.d.pk || [], sel = me ? d : v.R.mine || [];
-  const nine = `<div class="nine">${o.map((x, i) => me ? `<button class="${sel.includes(i) ? 'on' : ''}" data-a="pk" data-v="${i}" aria-pressed="${sel.includes(i)}">${tr(x[0])}</button>` : `<div class="${sel.includes(i) ? 'on' : ''}">${tr(x[0])}</div>`).join('')}</div>`;
-  return me ? page(v, ask(v.R.top.q) + nine, btn('lockpk', d.length < 3 ? t('picked', { n: d.length }) : t('lock'), '', d.length < 3 ? 'disabled' : '')) : wait(v, ask(v.R.top.q) + nine);
-}
-function finalReveal(v) {
-  const R = v.R;
-  return page(v, duo(ask(R.top.q, true) + `<div class="nine">${R.top.o.map((x, i) => `<div class="${x[1] ? 'ok' : 'no'}">${tr(x[0])}<span class="mini">${v.players.filter(p => (R.picks[p.id] || []).includes(i)).map(p => pic(p.av, 1.5)).join('')}</span></div>`).join('')}</div><p class="fact">${tr(R.top.f)}</p>`, rows(v, p => R.picks[p.id] ? '' : t('noanswer'))), nextBtn(v));
+  return page(v, duo(a, rows(v, p => R.in[p.id] != null && !(R.house && p.id === R.g) ? plainUnit(R.in[p.id], c) : R.bets[p.id] != null ? betName(R.bets[p.id]) : t('noanswer'))), nextBtn(v), 'stack');
 }
