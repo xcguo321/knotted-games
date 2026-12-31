@@ -30,7 +30,7 @@ const flip = e => { e.parentNode.querySelectorAll('.on').forEach(x => x.classLis
 const A = {
   lang: v => { U.lang = v.includes('zh') ? 'zh' : 'en'; mem.set('kg_lang', U.lang); }, mute: () => { U.mute = !U.mute; mem.set('kg_mute', U.mute); play('tap'); },
   hero: () => { const m = mem.get('kg_me') || {}; m.av = ((m.av || 0) + 1) % 10; mem.set('kg_me', m); play('join', m.av); }, more: () => openSheet('more'), one: () => { closeSheet(); openLocal(false); }, bots: () => { closeSheet(); openLocal(true); },
-  cont: () => { closeSheet(); const g = mem.get('kg_game'); L = { s: g.s }; if (L.s.dl) L.s.dl = now() + L.s.span; if (L.s.R) L.s.R.bt = {}; U.mode = 'local'; },
+  cont: () => { closeSheet(); const g = mem.get('kg_game'); L = { s: g.s }; if (L.s.dl) L.s.dl = now() + L.s.span; if (L.s.R) L.s.R.bt = {}; U.mode = 'local'; here_('one'); },
   host: () => enter('host'), join: () => enter('join'), tv: () => { toast(t('waking')); connect({ t: 'host', tv: true }); }, rejoin: () => { const r = mem.get('kg_room'); toast(t('waking')); connect({ t: 'back', code: r.code, key: r.key }); },
   enter: () => { const name = $('#nm', sheet).value.trim(), k = U.ed.kind, code = k === 'join' ? $('#cd', sheet).value.trim().toUpperCase() : ''; if (k === 'join' && code.length !== 4) return toast(t('e_code')); if (!name) { $('#nm', sheet).focus(); return toast(t('e_name')); } mem.set('kg_me', { name, av: U.ed.av }); toast(t('waking')); connect({ t: k, code, name, av: U.ed.av }); },
   menu: () => openSheet('menu'), setup: () => openSheet('setup'), code: () => openSheet('code'), tonight: () => openSheet('tonight'), close: closeSheet, leave: () => { if (U.mode === 'net' || U.mode === 'tv') mem.set('kg_room', null); if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"leave"}'); quit(); }, end: () => { closeSheet(); U.who = null; send({ t: 'end' }); },
@@ -88,9 +88,10 @@ if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit)
 let away = 0, lock = null;
 const stayOn = async () => { try { if (navigator.wakeLock && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch (e) { } };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { away = now(); return; }
+  if (document.hidden) { away = now(); if (L) saveLocal(); return; }
   if (NET.want && NET.want.t === 'back') { if (now() - away > 4000 || !NET.ws || NET.ws.readyState > 1) connect(NET.want); stayOn(); }
 });
+addEventListener('pagehide', () => { if (L) saveLocal(); });
 setInterval(() => { if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"hi"}'); }, 60000);
 setInterval(() => { if (U.mode === 'local' && L) { if (sheet.hidden && K.tick(L.s, now())) { saveLocal(); render(); } else if (L.s.R && L.s.R.plan) inkSync(K.view(L.s, U.actor, now())); } fuse(); }, 200);
 // The stage loads after the page. From then on it draws everything that hangs.
@@ -103,9 +104,10 @@ const plainLook = () => { if (!window.STAGE) document.documentElement.classList.
 if (!document.createElement('canvas').getContext('webgl2')) plainLook(); else setTimeout(plainLook, 7000);
 
 if (!mem.get('kg_me')) mem.set('kg_me', { av: Math.floor(Math.random() * 10) }); // the animal on the title is yours
-render();
+const link = new URLSearchParams(location.search).get('room'); let was = ''; try { was = sessionStorage.getItem('kg_in'); } catch (e) { }
+if (was === 'one' && !link && mem.get('kg_game')) A.cont(); render();
 if (ONLINE) {
   const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = () => { last = ''; render(); }; document.head.append(s);
-  const c = new URLSearchParams(location.search).get('room'), r = mem.get('kg_room'); if (c) { history.replaceState(null, '', location.pathname); if (r && r.code === c.toUpperCase()) A.rejoin(); else enter('join', c.toUpperCase().slice(0, 4)); }
-  else { let on = false; try { on = r && sessionStorage.getItem('kg_in'); } catch (e) { } if (on) A.rejoin(); }
+  const r = mem.get('kg_room'); if (link) { history.replaceState(null, '', location.pathname); if (r && r.code === link.toUpperCase()) A.rejoin(); else enter('join', link.toUpperCase().slice(0, 4)); }
+  else if (was === 'room' && r) A.rejoin();
 }
