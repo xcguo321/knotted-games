@@ -2,8 +2,8 @@
 Object.assign(T, {
   party: ['party games', '结绳派对'], more_: ['More ways to play', '更多玩法'], setup: ['Rules and settings', '规则和设置'], invite_: ['Tap for the QR code', '点这里看二维码'], send_: ['Invite', '邀请'], tonight: ['Scores tonight', '今晚总分'],
   g_draw: ['Draw & Guess', '你画我猜'], d_draw: ['One draws, the rest guess the word', '一人画，其他人猜词'],
-  r_draw: [['One player picks a word and draws it.', 'Everyone else types guesses, in English or Chinese. Spelling has to be right.', 'The first right answer gets 3, the second 2, the rest 1. The artist gets 1 for each, up to 3.'], ['一人选词，然后画出来。', '其他人打字猜，中文英文都可以。', '第一个猜对得 3 分，第二个 2 分，其他 1 分。每有一人猜对，画的人得 1 分，最多 3 分。']],
-  r_draw_pass: [['Pass the phone to the artist, who picks a word and draws it.', 'Everyone else shouts out guesses.', 'Whoever gets it first and the artist both get 2.'], ['把手机交给画的人，选词后开始画。', '其他人直接喊出答案。', '最先猜对的人和画的人各得 2 分。']]
+  r_draw: [['One player picks a word and draws it.', 'Everyone else types guesses, in English or Chinese. Spelling has to be right.', 'The sooner you have it, the more you get. The artist gets points for everyone who has it.', 'Easy words count 1×, medium 1.5×, hard 2×. Everyone draws the same mix.'], ['一人选词，然后画出来。', '其他人打字猜，中文英文都可以。', '越早猜对分越高。每有一人猜对，画的人也得分。', '简单的词 ×1，中等 ×1.5，困难 ×2。每个人画的难度组合都一样。']],
+  r_draw_pass: [['Pass the phone to the artist, who picks a word and draws it.', 'Everyone else shouts out guesses.', 'Whoever gets it first and the artist both get points. Harder words are worth more.'], ['把手机交给画的人，选词后开始画。', '其他人直接喊出答案。', '最先猜对的人和画的人都得分，词越难分越高。']]
 });
 const COL = ['#E8702A', '#EDE6DA', '#4FA94F', '#7A79B4', '#EE8FA9', '#A8683A', '#8FA0AF', '#F2BE33', '#F2B6C4', '#3E8AC2'];
 const pic = (i, r = 2.6, c = '') => `<i class="pic p${i} ${c}" style="--r:${r}rem"></i>`;
@@ -61,7 +61,7 @@ const SFX = {
   win: () => { chord([392, 523, 659, 784], 0, .1, .46); chord([523, 659, 784, 1047], .5, .03, .4); thump(.5, .7); }, got: () => { chord([523, 659, 784], 0, .07, .42); }, other: () => chord([392, 523], 0, .07, .3), close: () => chord([466, 440], 0, .1, .34), sus: () => { chord([147, 139, 131], 0, .3, .55); thump(0, .6, 70, .9); }, join: n => { pluck(TUNE[n % 10], 0, .42); thump(.02, .25, 160, .12); }, knot: n => pluck(330 * Math.pow(1.0595, Math.min(24, n)), 0, .2), tick: () => thump(0, .5, 900, .05), fall: () => { air(0, .5, 1800, 200, .12, true); thump(.28, .5, 100, .25); }
 };
 const play = (k, n) => { if (U.mute) return; try { audio(); SFX[k](n); } catch (e) { } };
-const buzz = n => { try { if (!U.mute && navigator.vibrate) navigator.vibrate(n); } catch (e) { } };
+const buzz = n => { try { const a = navigator.userActivation; if (!U.still && navigator.vibrate && (!a || a.hasBeenActive)) navigator.vibrate(n); } catch (e) { } }; // browsers refuse it before the first tap
 // The soft sound of cord on felt while you draw.
 function rubbing(speed) {
   if (U.mute || !ac) return; if (!rub) { const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), q = ac.createBiquadFilter(); rub = ac.createGain(); rub.gain.value = 0; q.type = 'bandpass'; q.frequency.value = 1500; q.Q.value = .8; s.buffer = b; s.loop = true; s.connect(q).connect(rub).connect(out); s.start(); }
