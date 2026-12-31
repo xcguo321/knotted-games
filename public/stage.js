@@ -2,6 +2,7 @@
 // The page says what to show with empty boxes (data-toy, data-logo, data-rope, data-board, data-goban) and the stage fills them.
 import * as THREE from './three.js';
 import { Cord, Panel, Goban, round, smooth, weaveOver, cordMaterial, toy, ring, brass, felt, COLORS, LOGO, LOGO_BAR } from './toys.js';
+import { swing, Bumps } from './bumps.js';
 
 const canvas = document.getElementById('stage'), app = document.getElementById('app');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CREAM = '#FFF6E4', BERRY = '#C2504A', want = (() => { try { return localStorage.getItem('kg_q'); } catch (e) { return ''; } })(), best = want === 'best' || want === 'low'; // for testing
@@ -72,11 +73,12 @@ const bodies = {}, body = i => { bodies[i] = bodies[i] || toy(i); return bodies[
 const KNOT = (() => { const p = []; for (let i = 0; i <= 90; i++) { const t = i / 90 * Math.PI * 2; p.push([(1.55 + .72 * Math.cos(3 * t)) * Math.cos(2 * t), (1.55 + .72 * Math.cos(3 * t)) * Math.sin(2 * t), .86 * Math.sin(3 * t)]); } const c = new Cord(91, .78, CREAM); c.lay_(p, 0, 0); return c.geo; })();
 const spring = (o, x, v, to, k, c, dt) => { o[v] += ((to - o[x]) * k - o[v] * c) * dt; o[x] += o[v] * dt; };
 const bend = (a, m, e, t) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * m + t * t * e;
+const FAT = [.445, .485, .445, .445, .445, .495, .445, .445, .445, .505, .53, .445, .445]; let count = 0; // half as wide as each animal looks, with its arms or wings
 class Hang {
   constructor(id, av, dye = CREAM) {
     this.id = id; this.av = av; this.g = new THREE.Group(); this.swing = new THREE.Group(); this.toy = body(av); this.toy.add(ring()); this.bow = new THREE.Mesh(KNOT, cordMaterial(dye)); this.dye = dye; this.bow.castShadow = true; this.swing.add(this.toy, this.bow); this.g.add(this.swing); scene.add(this.g);
     this.n = 30; this.cord = new Cord(this.n, 1, dye); scene.add(this.cord.mesh); this.knots = []; this.ph = Math.random() * 6.28;
-    Object.assign(this, { x: 0, vx: 0, y: 0, vy: 0, len: 0, vl: 0, th: (Math.random() - .5) * .1, w: 0, yaw: (Math.random() - .5) * .9, wyaw: 0, s: 1, vs: 0, wait: 0, gone: false, rope: null });
+    Object.assign(this, { x: 0, vx: 0, y: 0, vy: 0, len: 0, vl: 0, th: (Math.random() - .5) * .1, w: 0, yaw: (Math.random() - .5) * .9, wyaw: 0, s: 1, vs: 0, wait: 0, gone: false, rope: null, no: ++count, fat: FAT[av], loose: 0, front: 0, depth: 0 });
   }
   aim(o) { // x and y are the middle of the toy, top is where its cord is tied
     const first = !this.to; this.to = { ...this.to, ...o }; if (first) { this.x = o.x; this.y = o.top; this.s = o.s; this.len = calm ? o.top - o.y : 0; this.wait = calm ? 0 : o.wait || 0; }
@@ -84,16 +86,16 @@ class Hang {
   step(dt) {
     if (this.wait > 0) { this.wait -= dt; this.g.visible = this.cord.mesh.visible = false; return; } this.g.visible = this.cord.mesh.visible = true;
     const o = this.to, L = this.gone ? -o.s : o.top - o.y, pv = this.vx, q = o.stiff || 1; spring(this, 'x', 'vx', o.x, 90 * q, 16 * Math.sqrt(q), dt); if (this.rope) { this.y = o.top; this.vy = 0; } else spring(this, 'y', 'vy', o.top, 90, 18, dt);
-    spring(this, 'len', 'vl', L, this.gone ? 60 : 74 * Math.sqrt(q), this.gone ? 13 : 8.6 * Math.sqrt(q), dt); spring(this, 's', 'vs', o.s, 110, 15, dt); if (this.grab) this.w = (this.grab - this.th) * 14; else this.w += (-24 * Math.sin(this.th) - 1.35 * this.w - (this.vx - pv) / dt * .0052 / Math.sqrt(q) + (calm ? 0 : Math.sin(T * 1.25 + this.ph) * .16)) * dt;
-    this.th = Math.max(-1.2, Math.min(1.2, this.th + this.w * dt)); this.wyaw += (-6.2 * this.yaw - .62 * this.wyaw + (calm ? 0 : Math.sin(T * .8 + this.ph * 2) * .34)) * dt; this.yaw += this.wyaw * dt;
+    spring(this, 'len', 'vl', L, this.gone ? 60 : 74 * Math.sqrt(q), this.gone ? 13 : 8.6 * Math.sqrt(q), dt); spring(this, 's', 'vs', o.s, 110, 15, dt); swing(this, dt, (calm ? 0 : Math.sin(T * 1.25 + this.ph) * .16 * dt) - (this.vx - pv) * .0052 / Math.sqrt(q));
+    this.wyaw += (-6.2 * this.yaw - .62 * this.wyaw + (calm ? 0 : Math.sin(T * .8 + this.ph * 2) * .34)) * dt; this.yaw += this.wyaw * dt;
   }
   pose() {
-    if (!this.g.visible) return; const o = this.to, s = this.s, r = o.r || Math.max(1.7, s * .031), L = Math.max(0, this.len - s * .6), c = Math.cos(this.th), n = Math.sin(this.th), z = o.z || 0;
+    if (!this.g.visible) return; const o = this.to, s = this.s, r = o.r || Math.max(1.7, s * .031), L = Math.max(0, this.len - s * .6), c = Math.cos(this.th), n = Math.sin(this.th), z0 = o.z || 0, z = z0 + this.depth;
     this.g.position.set(this.x + n * (L + s * .6), this.y - c * (L + s * .6), z); this.swing.rotation.z = this.th * 1.12 + this.w * .02; this.toy.rotation.y = this.yaw; this.toy.scale.setScalar(s); this.bow.position.y = s * .612 + r * 1.5; this.bow.scale.setScalar(r * .82); this.bow.rotation.set(1.05, .6, 0);
-    const ex = this.x + n * L, ey = this.y - c * L, mx = (this.x + ex) / 2 - c * this.w * L * .035, my = (this.y + ey) / 2 - n * this.w * L * .035, pts = []; this.cord.r = r; this.cord.lay = r * 5.2;
-    for (let i = 0; i < this.n; i++) { const t = i / (this.n - 1); pts.push([bend(this.x, mx, ex, t), bend(this.y, my, ey, t), z]); } this.cord.lay_(pts, 0, 0); if (!this.knots.length) return;
+    const ex = this.x + n * L, ey = this.y - c * L, mx = (this.x + ex) / 2 - c * this.w * L * .035, my = (this.y + ey) / 2 - n * this.w * L * .035, pts = []; this.cord.r = r; this.cord.lay = r * 5.2; this.thick = r * (this.knots.length ? 2.4 : 1);
+    for (let i = 0; i < this.n; i++) { const t = i / (this.n - 1); pts.push([bend(this.x, mx, ex, t), bend(this.y, my, ey, t), lerp(z0, z, t)]); } this.cord.lay_(pts, 0, 0); if (!this.knots.length) return;
     const all = this.knots.reduce((a, k) => a + (k.big ? 9.6 : 4.7) * r, s * .1), fit = Math.min(1, (L - r * 5) / all); let up = s * .1 * fit;
-    for (const k of this.knots) { if (k.go) k.t = Math.min(1, k.t + .05); const t = 1 - Math.min(1, up / Math.max(1, L)), e = k.t < 1 ? ease(k.t) * (1 + Math.sin(k.t * Math.PI) * .35) : 1; k.m.position.set(bend(this.x, mx, ex, t), bend(this.y, my, ey, t), z); k.m.rotation.set(1.05, k.a, this.th); k.m.scale.setScalar(Math.max(.001, r * (k.big ? 2.25 : .98) * e * Math.max(.5, fit))); k.m.visible = k.t > 0 && fit > .1; up += r * (k.big ? 9.6 : 4.7) * fit; }
+    for (const k of this.knots) { if (k.go) k.t = Math.min(1, k.t + .05); const t = 1 - Math.min(1, up / Math.max(1, L)), e = k.t < 1 ? ease(k.t) * (1 + Math.sin(k.t * Math.PI) * .35) : 1; k.m.position.set(bend(this.x, mx, ex, t), bend(this.y, my, ey, t), lerp(z0, z, t)); k.m.rotation.set(1.05, k.a, this.th); k.m.scale.setScalar(Math.max(.001, r * (k.big ? 2.25 : .98) * e * Math.max(.5, fit))); k.m.visible = k.t > 0 && fit > .1; up += r * (k.big ? 9.6 : 4.7) * fit; }
   }
   tie(score) { // a big knot is 5, a small knot is 1
     const big = Math.floor(score / 5), n = big + score % 5; if (this.knots.length === n) return; while (this.knots.length > n) scene.remove(this.knots.pop().m);
@@ -102,6 +104,8 @@ class Hang {
   drop() { scene.remove(this.g, this.cord.mesh); this.knots.forEach(k => scene.remove(k.m)); this.cord.geo.dispose(); }
 }
 const cast = new Map();
+let knocked = 0; // toys knock on each other: both turn a little, and if someone is playing with them, you hear it
+const bumps = new Bumps((a, b, v, nx) => { const k = Math.min(1, v / 620); for (const [t, d] of [[a, -nx], [b, nx]]) if (Math.abs(t.wyaw) < 2) t.wyaw += d * k * 1.2; if (a.loose > .05 && T - knocked > .03 && S.onbump) { knocked = T; S.onbump(k); } });
 
 // ---------- the title ----------
 const logo = { on: false, t: 0, g: new THREE.Group() }; scene.add(logo.g);
@@ -215,8 +219,8 @@ class Board extends Panel {
 function box(e) { let x = 0, y = 0, n = e; const w = e.offsetWidth, h = e.offsetHeight; while (n && n !== app) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } for (n = e.parentElement; n && n !== app; n = n.parentElement) y -= n.scrollTop; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; }
 const board = new Board(scene, () => wake()), goban = new Goban(scene, () => wake());
 function hang(id, av, o, seen) {
-  seen.add(id); let a = cast.get(id); if (a && a.av !== av) { const b = new Hang(id, av, a.dye); Object.assign(b, { to: a.to, x: a.x, y: a.y, len: a.len, s: a.s, th: a.th, w: a.w, rope: a.rope, wyaw: 11 }); a.drop(); cast.set(id, a = b); }
-  if (!a) cast.set(id, a = new Hang(id, av, o.dye)); a.gone = false; a.rope = o.rope || null; a.aim(o); return a;
+  seen.add(id); let a = cast.get(id); if (a && a.av !== av) { const b = new Hang(id, av, a.dye); Object.assign(b, { to: a.to, x: a.x, y: a.y, len: a.len, s: a.s, th: a.th, w: a.w, rope: a.rope, no: a.no, loose: a.loose, depth: a.depth, wyaw: 11 }); a.drop(); cast.set(id, a = b); }
+  if (!a) cast.set(id, a = new Hang(id, av, o.dye)); if (a.to && (a.gone || a.rope !== (o.rope || null))) a.hop = true; a.gone = false; a.rope = o.rope || null; a.aim(o); return a;
 }
 let tiny = false; // a winner on a full page has no room for the toy, but still gets the confetti
 function sync() { // while the name of a game is shown, the stage stays empty
@@ -248,7 +252,9 @@ function frame(ms) {
   if (logo.on && logo.main) { logo.t += dt; logo.main.show(0, inOut(logo.t / 1.75) * logo.main.n); logo.bar.show(0, ease((logo.t - 1.15) / .45) * logo.bar.n); logo.bar.mesh.visible = logo.t > 1.15; if (logo.t < 2) busy = true; }
   else if (logo.out) { logo.out += dt; logo.g.position.y += dt * 6200 * logo.out; busy = true; if (logo.out > .6) { logo.out = 0; logo.g.clear(); logo.main = logo.end = null; logo.s = 0; } }
   for (const [id, r] of ropes) { if (r.step(dt)) busy = true; if (r.gone && r.t > .5) { r.end(); ropes.delete(id); } }
-  for (const [id, a] of cast) { if (a.rope) a.to.top = a.rope.at(a.x); for (let i = 0; i < steps; i++) a.step(h); a.pose(); if (a.gone || a.wait > 0 || a.grab || Math.abs(a.vl) > 3 || Math.abs(a.vx) > 3 || Math.abs(a.w) > .12 || Math.abs(a.wyaw) > .5 || a.knots.some(k => k.t < 1)) busy = true; if (a.gone && a.len < a.s * -.4) { a.drop(); cast.delete(id); } }
+  const all = [...cast.values()], fine = all.length > 1 && all.some(a => a.grab || Math.abs(a.w) > .5) ? 2 : 1; for (const a of all) if (a.rope) a.to.top = a.rope.at(a.x);
+  for (let i = 0; i < steps * fine; i++) { for (const a of all) a.step(h / fine); bumps.run(all); }
+  for (const [id, a] of cast) { a.depth = lerp(a.depth, a.front, 1 - Math.exp(-dt * 14)); a.pose(); if (Math.abs(a.depth - a.front) > .5 || a.gone || a.wait > 0 || a.grab || Math.abs(a.vl) > 3 || Math.abs(a.vx) > 3 || Math.abs(a.w) > .12 || Math.abs(a.wyaw) > .5 || a.knots.some(k => k.t < 1)) busy = true; if (a.gone && a.len < a.s * -.4) { a.drop(); cast.delete(id); } }
   if (party.t < 4) { party.t += dt; party.p.forEach((o, i) => { o.vx *= 1 - dt * 1.1; o.vy = o.vy * (1 - dt * 1.3) - 620 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.s * dt; dummy.position.set(o.x, o.y, o.z); dummy.rotation.set(o.a, o.b, o.a * .7); dummy.scale.setScalar(o.r); dummy.updateMatrix(); party.m.setMatrixAt(i, dummy.matrix); }); party.m.instanceMatrix.needsUpdate = true; busy = true; if (party.t >= 4) party.m.visible = false; }
   if (board.step(dt)) busy = true; if (goban.step(dt)) busy = true; const sway = cast.size > 0 && !calm; if (busy) dirty = 2; lazy = !busy && dirty < 1;
   if (dirty > 0 || sway) {
@@ -269,10 +275,10 @@ function pictures() {
 }
 
 const S = window.STAGE = {
-  sync, burst: (x, y) => burst(x, y), flash: hit, board, pictures: null,
+  sync, burst: (x, y) => burst(x, y), flash: hit, board, toys: cast, pictures: null,
   mood(name, power, lamp) { gelTo = new THREE.Color(GEL[name] || GEL.home); powerTo = power; lampTo = lamp; wake(); },
-  poke(id, k = 1) { const a = cast.get(id); if (a) { a.w += k * 1.6; a.wyaw += k * 8; a.vl -= 60; wake(); } },
-  pull(id, x, y) { const a = cast.get(id); if (!a) return; const r = canvas.getBoundingClientRect(); a.grab = x == null ? 0 : Math.max(-1, Math.min(1, Math.atan2(wx(x - r.left) - a.x, Math.max(20, a.y - wy(y - r.top))))) || .001; wake(); }
+  poke(id, k = 1) { const a = cast.get(id); if (a) { a.w += k * 1.6; a.wyaw += k * 8; a.vl -= 60; a.loose = Math.max(a.loose, .6); wake(); } },
+  pull(id, x, y) { const a = cast.get(id); if (!a) return; const r = canvas.getBoundingClientRect(); a.loose = 1; a.grab = x == null ? 0 : Math.max(-1, Math.min(1, Math.atan2(wx(x - r.left) - a.x, Math.max(20, a.y - wy(y - r.top))))) || .001; wake(); }
 };
 S.pictures = pictures(); size(); canvas.classList.add('on');
 addEventListener('resize', () => { if (size()) sync(); }); app.addEventListener('scroll', () => sync(), { passive: true, capture: true });
