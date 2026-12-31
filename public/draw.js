@@ -1,57 +1,84 @@
-// ---------- drawings ----------
-const INK = '#1D1A1C', COL = ['#E9722F', '#F4F1EA', '#4FA85B', '#6A6FA8', '#D9568F', '#A8683A', '#93A3B0', '#F6C637', '#F3B6C2', '#3E8AC2'];
-const eye = (x, y, r = 3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="none"/><circle cx="${x + 1}" cy="${y - 1}" r="${r / 3}" fill="#fff" stroke="none"/>`;
-const FACE = [
-  c => `<path d="M9 7 27 17 11 31ZM55 7 37 17 53 31Z" fill="${c}"/><path d="M32 59C15 53 7 37 11 22Q32 9 53 22C57 37 49 53 32 59Z" fill="${c}"/><path d="M32 58C19 53 12 43 11 32Q25 33 32 47 39 33 53 32C52 43 45 53 32 58Z" fill="#fff" stroke="none"/>${eye(22, 31)}${eye(42, 31)}<ellipse cx="32" cy="50" rx="4.5" ry="3.5" fill="${INK}"/>`,
-  c => `<circle cx="14" cy="14" r="9" fill="${INK}"/><circle cx="50" cy="14" r="9" fill="${INK}"/><circle cx="32" cy="34" r="24" fill="${c}"/><ellipse cx="21" cy="32" rx="7" ry="9" transform="rotate(25 21 32)" fill="${INK}"/><ellipse cx="43" cy="32" rx="7" ry="9" transform="rotate(-25 43 32)" fill="${INK}"/><circle cx="22" cy="31" r="2.6" fill="#fff" stroke="none"/><circle cx="42" cy="31" r="2.6" fill="#fff" stroke="none"/><ellipse cx="32" cy="43" rx="4" ry="3" fill="${INK}"/><path d="M26 48Q32 53 38 48" fill="none"/>`,
-  c => `<circle cx="17" cy="17" r="11" fill="${c}"/><circle cx="47" cy="17" r="11" fill="${c}"/><ellipse cx="32" cy="38" rx="28" ry="21" fill="${c}"/><circle cx="17" cy="17" r="6.5" fill="#fff"/><circle cx="47" cy="17" r="6.5" fill="#fff"/>${eye(18, 18)}${eye(46, 18)}<path d="M14 40Q32 55 50 40" fill="none"/><circle cx="12" cy="36" r="3.5" fill="#F59A9A" stroke="none"/><circle cx="52" cy="36" r="3.5" fill="#F59A9A" stroke="none"/>`,
-  c => `<path d="M9 5 27 15 9 31ZM55 5 37 15 55 31Z" fill="${c}"/><circle cx="32" cy="35" r="24" fill="${c}"/><ellipse cx="22" cy="32" rx="6" ry="7" fill="#F6E27A"/><ellipse cx="42" cy="32" rx="6" ry="7" fill="#F6E27A"/><ellipse cx="22" cy="32" rx="1.8" ry="5.5" fill="${INK}" stroke="none"/><ellipse cx="42" cy="32" rx="1.8" ry="5.5" fill="${INK}" stroke="none"/><path d="M29 43h6l-3 3.5Z" fill="#F3A1AE"/><path d="M32 47q-4 5-8 1M32 47q4 5 8 1M12 42 2 40M12 47 3 50M52 42 62 40M52 47 61 50" fill="none"/>`,
-  c => `<path d="M9 34C9 14 21 6 32 6S55 14 55 34V46Q55 57 48 57 42 57 41 50 38 59 32 59 26 59 23 50 22 57 16 57 9 57 9 46Z" fill="${c}"/><circle cx="23" cy="29" r="7" fill="#fff"/><circle cx="41" cy="29" r="7" fill="#fff"/>${eye(24, 30)}${eye(40, 30)}<path d="M27 41q5 5 10 0" fill="none"/><circle cx="16" cy="38" r="3" fill="#ffffff80" stroke="none"/><circle cx="48" cy="38" r="3" fill="#ffffff80" stroke="none"/>`,
-  c => `<path d="M9 7Q32 19 55 7C60 34 54 58 32 58 10 58 4 34 9 7Z" fill="${c}"/><circle cx="21" cy="30" r="11.5" fill="#FBEBCB"/><circle cx="43" cy="30" r="11.5" fill="#FBEBCB"/>${eye(22, 30, 5)}${eye(42, 30, 5)}<path d="M27 37h10l-5 9Z" fill="#F2A22C"/><path d="M22 51q3 3 6 0M36 51q3 3 6 0" fill="none"/>`,
-  c => `<circle cx="13" cy="15" r="9" fill="${c}"/><circle cx="51" cy="15" r="9" fill="${c}"/><circle cx="32" cy="35" r="24" fill="${c}"/><path d="M9 32Q21 20 32 30 43 20 55 32 50 45 38 39L32 35 26 39Q14 45 9 32Z" fill="#2F3640"/><circle cx="22" cy="32" r="4.5" fill="#fff" stroke="none"/><circle cx="42" cy="32" r="4.5" fill="#fff" stroke="none"/>${eye(23, 32, 2.6)}${eye(41, 32, 2.6)}<ellipse cx="32" cy="48" rx="10" ry="7.5" fill="#fff"/><ellipse cx="32" cy="45" rx="3.6" ry="2.8" fill="${INK}"/>`,
-  c => `<path d="M30 9Q26 0 35 2 32 5 36 9" fill="${c}"/><circle cx="32" cy="32" r="24" fill="${c}"/>${eye(22, 27, 3.4)}${eye(42, 27, 3.4)}<path d="M15 41Q32 29 49 41 47 53 32 53 17 53 15 41Z" fill="#F08A24"/><path d="M17 43Q32 48 47 43" fill="none"/>`,
-  c => `<path d="M17 24C9 6 13-2 19 1 26 4 27 15 26 22ZM47 24C55 6 51-2 45 1 38 4 37 15 38 22Z" fill="${c}"/><circle cx="32" cy="38" r="21" fill="${c}"/>${eye(24, 35)}${eye(40, 35)}<path d="M29 42h6l-3 3.5Z" fill="#C9506B"/><path d="M29 47h6v6h-6zM32 47v6" fill="#fff"/><circle cx="18" cy="43" r="3.5" fill="#E98499" stroke="none"/><circle cx="46" cy="43" r="3.5" fill="#E98499" stroke="none"/>`,
-  c => `<path d="M32 5C51 5 57 21 57 35S47 59 32 59 7 49 7 35 13 5 32 5Z" fill="${c}"/><path d="M32 25C38 14 52 20 50 36 48 50 41 55 32 55S16 50 14 36C12 20 26 14 32 25Z" fill="#fff"/>${eye(23, 32)}${eye(41, 32)}<path d="M26 40h12l-6 7Z" fill="#F2A22C"/>`
-];
-const face = i => FACE[i](COL[i]);
-const av = (i, r = 2.6) => `<svg viewBox="0 -2 64 64" style="width:${r}rem;height:${r}rem" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${face(i)}</svg>`;
-const ICON = {
-  bet: '<path d="M8 3v18M8 3 4 8M8 3l4 5M17 21V3M17 21l-4-5M17 21l4-5"/>', closest: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
-  survey: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/>', untangle: '<path d="M2 15c5 0 4-9 9-9s5 12 0 12-3-9 2-9 5 7 9 5"/>', math: '<path d="M4 7h7M7.5 3.5v7M14 7h6M4.5 15l5 5M9.500 15l-5 5M14 17.5h6"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', snd: '<path d="M4 9v6h4l5 4V5L8 9ZM17 9q2 3 0 6M20 6q4 6 0 12"/>', mute: '<path d="M4 9v6h4l5 4V5L8 9ZM17 9l5 6M22 9l-5 6"/>'
+// ---------- Draw & Guess: its screens, and the lines that travel between phones ----------
+Object.assign(T, {
+  pickw: ['Pick a word to draw', '选一个词来画'], choosing: ['{n} is picking a word', '{n} 正在选词'], type_: ['Type your guess', '输入你的答案'], gotit: ['got it', '猜对了'], got1: ['got it first', '最先猜对'], drew: ['good drawing', '画得好'], near_: ['So close!', '非常接近！'], yougot: ['You got it!', '你猜对了！'],
+  some: ['Someone got it', '有人猜对了'], whogot: ['Who said it first?', '谁先说对的？'], peek: ['Hold to see the word', '按住看词'], itwas: ['It was', '答案是'], undo_: ['Undo', '撤销'], clear_: ['Clear', '清空'], color_: ['Color {n}', '颜色 {n}'], send2: ['Send', '发送'], boardl: ['Drawing', '画板']
+});
+const INKS = ['#2A2330', '#D93A2B', '#F0A91B', '#3E9A4B', '#2E6EC6', '#8A5733'];
+const easelBox = mine => `<div class="board stay ${mine ? 'mine' : ''}" data-board data-keep="board" role="img" aria-label="${t('boardl')}"></div>`;
+const two = w => `<span class="word">${esc(w[li()])}<small>${esc(w[1 - li()])}</small></span>`;
+const blanks = h => `<span class="blanks">${(li() ? h.zh : h.en).map(c => c === ' ' ? '<i class="gap"></i>' : `<i class="${c === '_' ? '' : 'new'}">${c === '_' ? '' : esc(c)}</i>`).join('')}</span>${h.kind ? `<span class="kind">${tr(h.kind)}</span>` : ''}`;
+const heard = x => esc(Array.isArray(x) ? tr(x) : x);
+
+function word(v) {
+  const R = v.R; if (!R.words) return page(v, `<div class="solo stay">${spot(pl(v, R.artist))}</div><h2 class="big" style="font-size:1.9rem">${t('choosing', { n: nm(v, R.artist) })}</h2>`, boss(v) && U.mode !== 'local' ? txt('next', t('skip')) : '');
+  return page(v, `<h2 class="q">${t('pickw')}</h2><div class="opts">${R.words.map((w, i) => `<button data-a="word" data-v="${i}" style="justify-content:center;text-align:center;font-size:1.7rem"><span>${esc(w[li()])}<small>${esc(w[1 - li()])}</small></span></button>`).join('')}</div>`);
+}
+function draw(v) {
+  const R = v.R, art = v.me === R.artist, got = v.me && R.got.includes(v.me), last_ = i => (R.say.slice().reverse().find(x => x.id === i) || {}).x;
+  const mid = !R.word ? blanks(R.hint) : v.pass ? `<button class="txt" data-peek="${esc(tr(R.word))}" style="color:var(--cream);font-size:1.2rem">${t('peek')}</button>` : two(R.word);
+  const folk = v.pass ? '' : `<div class="folk hidekb">${here(v).filter(p => p.id !== R.artist).map(p => `<div class="${R.got.includes(p.id) ? 'got' : ''}">${pic(p.av, 2.7)}<span>${R.got.includes(p.id) ? t('gotit') : last_(p.id) ? heard(last_(p.id)) : ''}</span></div>`).join('')}</div>`;
+  const tools = `<div class="tools">${INKS.map((c, i) => `<button class="${i === INK.c ? 'on' : ''}" data-a="color" data-v="${i}" aria-label="${t('color_', { n: i + 1 })}" aria-pressed="${i === INK.c}"><i style="--c:${c}"></i></button>`).join('')}<button data-a="undo" aria-label="${t('undo_')}">${ico('undo', 1.7)}</button><button data-a="clear" aria-label="${t('clear_')}">${ico('clear', 1.6)}</button></div>`;
+  const say = `<form class="sayit" data-say><input id="say" maxlength="30" placeholder="${t('type_')}" aria-label="${t('type_')}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button aria-label="${t('send2')}">${ico('send', 1.6)}</button></form>`;
+  return page(v, easelBox(art) + folk, art ? tools + (v.pass ? btn('some', t('some')) : '') : !v.me ? '' : got ? `<p class="note" style="color:var(--gold);font-size:1.3rem;min-height:3.5rem;line-height:2.5rem">${t('yougot')}</p>` : say, 'drawing', mid);
+}
+function drawn(v) {
+  const R = v.R, sum = i => (R.pts[i] || []).reduce((a, x) => a + x[1], 0);
+  return page(v, easelBox(false) + `<h2 class="big">${esc(R.word[li()])}<small>${esc(R.word[1 - li()])}</small></h2><div class="folk">${v.players.slice().sort((a, b) => sum(b.id) - sum(a.id)).map(p => { const n = sum(p.id); return `<div class="${n ? 'got' : ''}">${pic(p.av, 2.7)}<span>${n ? '+' + n : p.score}</span></div>`; }).join('')}</div>`, nextBtn(v), 'drawing shown');
+}
+Object.assign(SCREEN, { word, draw, drawn });
+
+// ---------- lines ----------
+const INK = { r: null, ops: [], sent: 0, c: 0, mine: false, got: [], close: 0, ph: '' };
+// Used only when the phone cannot show the 3D stage.
+const plainBoard = {
+  l: [], on() { const b = $('[data-board]', app); if (!b) return null; let c = $('canvas', b); if (!c) { c = document.createElement('canvas'); c.width = c.height = 1000; b.append(c); } return c.getContext('2d'); },
+  paint() { const x = this.on(); if (!x) return; x.clearRect(0, 0, 1000, 1000); x.lineWidth = 20; x.lineCap = x.lineJoin = 'round'; for (const [c, ...p] of this.l) { x.strokeStyle = INKS[c]; x.beginPath(); p.forEach((q, i) => i ? x.lineTo(...q) : x.moveTo(...q)); if (p.length < 2) x.lineTo(p[0][0] + 1, p[0][1]); x.stroke(); } },
+  start(c, x, y) { this.l.push([c, [x, y]]); this.paint(); }, add(x, y) { const l = this.l[this.l.length - 1]; if (l) l.push([x, y]); this.paint(); }, end() { }, undo() { this.l.pop(); this.paint(); }, clear() { this.l = []; this.paint(); }, wipe() { this.l = []; this.paint(); }, feed(e) { e.forEach(o => o[0] === 's' ? this.start(o[1], o[2], o[3]) : o[0] === 'm' ? this.add(o[1], o[2]) : o[0] === 'u' ? this.undo() : this.clear()); }
 };
-const ico = (k, r = 1.5) => `<svg viewBox="0 0 24 24" style="width:${r}rem;height:${r}rem" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
-const GC = { bet: ['#C9301F', '#fff'], closest: ['#1D5BA3', '#fff'], survey: ['#0C5A66', '#fff'], untangle: ['#C98E52', '#1D1A1C'], math: ['#F0AC22', '#1D1A1C'] };
+const easel = () => window.STAGE ? window.STAGE.board : plainBoard;
+const each = ops => ops.flatMap(o => o[0] === 'm' ? Array.from({ length: (o.length - 1) / 2 }, (_, i) => ['m', o[1 + i * 2], o[2 + i * 2]]) : o[0] === 'n' ? [] : [o]);
+const squash = ops => { let l = []; for (const o of ops) { if (o[0] === 's') l.push([o]); else if (o[0] === 'm') { if (l.length) l[l.length - 1].push(o); } else if (o[0] === 'u') l.pop(); else if (o[0] === 'x') l = []; } return l.flat(); };
+const redraw = () => { easel().wipe(); easel().feed(each(squash(INK.ops)), true); };
 
-// A cord in the player's colour. Every 5 points is a big knot, the rest are small ones.
-function cord(p, min, big, fresh, z = 1) {
-  const score = Math.max(0, Math.round(p.score)), B = Math.floor(score / 5), S = score % 5, c = COL[p.av]; let y = 14, k = '', i = 0;
-  const tie = (rx, ry) => { k += `<g class="${fresh ? 'k' : ''}" style="animation-delay:${.25 + i++ * .07}s"><ellipse cx="18" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${INK}" stroke-width="2.2"/><path d="M${18 - rx * .6} ${y - ry * .3}Q18 ${y + ry * .7} ${18 + rx * .6} ${y - ry * .3}" fill="none" stroke="${INK}" stroke-width="1.8"/></g>`; };
-  for (let j = 0; j < B; j++) { y += 4; tie(10.5, 7.5); y += 15; } for (let j = 0; j < S; j++) { tie(6.5, 4.6); y += 11.5; }
-  const h = Math.max(min, y + 8);
-  return `<div class="cord"><svg viewBox="0 0 36 ${h}" style="width:${2.25 * z}rem;height:${h * z / 16}rem" aria-hidden="true"><path d="M18 0V${h}" stroke="${INK}" stroke-width="7.5"/><path d="M18 0V${h}" stroke="${c}" stroke-width="3.6"/>${k}</svg>${av(p.av, big)}${p.name ? `<b class="disp">${p.score}</b><span>${esc(p.name)}</span>` : ''}</div>`;
+// Called for every screen. Starts a clean board for a new turn, and notices who got the word.
+function inkSync(v) {
+  if (!v || !['draw', 'drawn'].includes(v.phase)) { INK.r = null; INK.mine = false; INK.ph = ''; return; }
+  const R = v.R; if (INK.r !== R.r) { Object.assign(INK, { r: R.r, ops: [], sent: 0, c: 0, got: R.got.slice(), close: 0 }); easel().wipe(); }
+  INK.mine = v.phase === 'draw' && v.me === R.artist; if (U.mode === 'local' && !INK.mine && L.s.R.ops) inkIn({ r: INK.r, n: 0, o: L.s.R.ops });
+  if (v.phase === 'draw' || INK.ph === 'draw') for (const i of R.got) if (!INK.got.includes(i)) { if (i === v.me) { play('got'); buzz([20, 40, 60]); if (window.STAGE) STAGE.flash(.55); } else if (v.phase === 'draw') { play('other'); } } INK.got = R.got.slice();
+  if (R.close && R.close !== INK.close) { INK.close = R.close; toast(t('near_')); play('close'); }
+  if (v.phase === 'drawn' && INK.ph === 'draw') { play(R.got.length ? 'land' : 'sus'); if (window.STAGE) { STAGE.flash(.8); if (R.got.length) STAGE.burst(); } } INK.ph = v.phase;
 }
-
-const cnum = (n, k) => k === 'y' ? String(n) : Number(n).toLocaleString('en-US');
-const withUnit = (n, c) => cnum(n, c.k) + (c.k === 'p' ? '%' : c.k === 'y' ? (li() ? '年' : '') : `<em>${esc(tr(c.u))}</em>`);
-const plainUnit = (n, c) => cnum(n, c.k) + (c.k === 'p' ? '%' : c.k === 'y' ? (li() ? '年' : '') : (li() ? '' : ' ') + esc(tr(c.u)));
-const aid = n => n >= 1e4 && li() ? '约 ' + (n >= 1e8 ? +(n / 1e8).toFixed(2) + ' 亿' : +(n / 1e4).toFixed(2) + ' 万') : n >= 1e6 && !li() ? +(n / 1e6).toFixed(2) + ' million' : '';
-
-// All guesses hang from one rope, and the gold ring slides to the real answer.
-function ropeChart(marks, ans, card) {
-  const vs = marks.map(m => m.v).concat(ans), pc = card.k === 'p'; let lo = pc ? 0 : Math.min(...vs), hi = pc ? 100 : Math.max(...vs);
-  if (lo === hi) { lo -= Math.max(1, lo * .1); hi += Math.max(1, hi * .1); }
-  const log = card.k === 'n' && lo > 0 && hi / lo > 20, f = log ? Math.log : x => x, X = v => 26 + (f(v) - f(lo)) / (f(hi) - f(lo)) * 288;
-  const lev = []; let deep = 0;
-  const pins = marks.slice().sort((a, b) => a.v - b.v).map((m, i) => {
-    const x = X(m.v); let l = 0; while (lev[l] != null && x - lev[l] < 31) l++; lev[l] = x; deep = Math.max(deep, l); const y = 26 + 14 + l * 27;
-    return [l, `<g class="pin" style="animation-delay:${i * .07}s"><path d="M${x} 26V${y}" stroke="${INK}" stroke-width="5"/><path d="M${x} 26V${y}" stroke="${COL[m.av]}" stroke-width="2.4"/><g transform="translate(${x - 15} ${y - 3}) scale(.47)" stroke="${INK}" stroke-width="4" stroke-linejoin="round" fill="none">${face(m.av)}</g></g>`];
-  }).sort((a, b) => b[0] - a[0]).map(x => x[1]).join('');
-  const H = 26 + 14 + deep * 27 + 32, ax = X(ans);
-  return `<svg class="rope" viewBox="0 0 340 ${H + 4}" role="img" aria-label="${esc(cnum(ans, card.k))}"><rect x="4" y="19" width="332" height="14" rx="7" fill="url(#rp)" stroke="${INK}" stroke-width="2.6"/>${pins}<g class="ring" style="--from:${26 - ax}px"><circle cx="${ax}" cy="26" r="14.5" fill="none" stroke="${INK}" stroke-width="10.5"/><circle cx="${ax}" cy="26" r="14.5" fill="none" stroke="#F7BC33" stroke-width="5.5"/></g></svg>`;
+function inkIn(m) {
+  if (m.r !== INK.r) return; if (INK.mine && INK.ops.length >= m.n + m.o.length) { if (m.all) INK.sent = m.o.length; return; } // my copy is newer, so the rest is sent again
+  if (m.n > INK.ops.length) return NET.ws.send('{"t":"inkall"}'); const add = m.o.slice(INK.ops.length - m.n), whole = m.all && !INK.ops.length; if (!add.length) return;
+  INK.ops.push(...add); if (INK.mine) INK.sent = INK.ops.length; if (whole) redraw(); else easel().feed(each(add));
 }
+setInterval(() => {
+  if (!INK.mine || INK.sent >= INK.ops.length) return; const n = INK.sent, o = INK.ops.slice(n, n + 120);
+  if (U.mode === 'local') { if (K.ink(L.s, L.s.R.artist, n, o)) INK.sent += o.length; return; }
+  if (!NET.in || NET.ws.readyState !== 1 || NET.ws.bufferedAmount > 20000) return; NET.ws.send(JSON.stringify({ t: 'ink', n, o })); INK.sent += o.length;
+}, 60);
 
-// ---------- sound ----------
-let ac; const note = (f, at, d = .12, type = 'triangle', g = .12) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(g, ac.currentTime + at); v.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + at + d); o.connect(v).connect(ac.destination); o.start(ac.currentTime + at); o.stop(ac.currentTime + at + d); };
-const SFX = { tap: [[420, 0, .06]], lock: [[330, 0], [495, .08]], pass: [[262, 0], [330, .1], [392, .2]], reveal: [...Array(12)].map((_, i) => [150 + i * 9, i * .11, .07, 'square', .04]).concat([[523, 1.5, .3], [659, 1.58, .3], [784, 1.66, .5]]), win: [[392, 0], [523, .13], [659, .26], [784, .39, .5]], sus: [[196, 0, .3], [185, .28, .3], [174, .56, .5]] };
-const play = k => { if (U.mute) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); SFX[k].forEach(n => note(...n)); } catch (e) { } };
+// ---------- drawing with a finger ----------
+let pen = null, tip = [0, 0, 0];
+const onBoard = e => { const r = $('[data-board]', app).getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(n => Math.max(0, Math.min(1000, Math.round(n * 1000)))); };
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('[data-board]'); if (!b || !INK.mine || pen != null) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } pen = e.pointerId;
+  const [x, y] = onBoard(e); tip = [x, y, e.timeStamp]; INK.ops.push(['s', INK.c, x, y]); easel().start(INK.c, x, y); if (!U.mute) audio();
+});
+document.addEventListener('pointermove', e => {
+  if (e.pointerId !== pen || !INK.mine || !$('[data-board]', app)) return; const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [], from = tip;
+  for (const q of all.length ? all : [e]) { const [x, y] = onBoard(q), l = INK.ops[INK.ops.length - 1]; if (Math.hypot(x - tip[0], y - tip[1]) < 4) continue; tip = [x, y, e.timeStamp]; if (l[0] === 'm' && INK.ops.length > INK.sent && l.length < 80) l.push(x, y); else INK.ops.push(['m', x, y]); easel().add(x, y); }
+  if (tip !== from) rubbing(Math.hypot(tip[0] - from[0], tip[1] - from[1]) / Math.max(4, tip[2] - from[2]));
+});
+for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, e => { if (e.pointerId !== pen) return; pen = null; easel().end(); rubbing(0); });
+// Hold to look at your word on a shared phone.
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-peek]'); if (!b) return; const was = b.textContent; b.textContent = b.dataset.peek; const off = () => { b.textContent = was; removeEventListener('pointerup', off); removeEventListener('pointercancel', off); }; addEventListener('pointerup', off); addEventListener('pointercancel', off); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-peek],[data-board]')) e.preventDefault(); });
+// Tapping the send button must not close the keyboard.
+document.addEventListener('mousedown', e => { if (e.target.closest('.sayit button')) e.preventDefault(); });
+document.addEventListener('submit', e => {
+  e.preventDefault(); const i = $('#say', app); if (!i) return; const x = i.value.trim(); if (!x) return; i.value = ''; play('step'); const f = i.parentNode; f.classList.remove('off'); void f.offsetWidth;
+  const r = send({ t: 'say', x }, U.mode === 'local' ? U.actor : null); if (U.mode !== 'local' || (r && !r.m)) f.classList.add('off'); render();
+});
