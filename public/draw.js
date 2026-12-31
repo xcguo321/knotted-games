@@ -44,7 +44,7 @@ const redraw = () => { easel().wipe(); easel().feed(each(squash(INK.ops)), true)
 function inkSync(v) {
   if (!v || !['draw', 'drawn'].includes(v.phase)) { INK.r = null; INK.mine = false; INK.ph = ''; return; }
   const R = v.R; if (INK.r !== R.r) { Object.assign(INK, { r: R.r, ops: [], sent: 0, c: 0, got: R.got.slice(), close: 0 }); easel().wipe(); }
-  INK.mine = v.phase === 'draw' && v.me === R.artist; if (U.mode === 'local' && !INK.mine && L.s.R.ops) inkIn({ r: INK.r, n: 0, o: L.s.R.ops });
+  INK.mine = v.phase === 'draw' && v.me === R.artist; if (U.mode === 'local' && L.s.R.ops) inkIn({ r: INK.r, n: 0, o: L.s.R.ops });
   if (v.phase === 'draw' || INK.ph === 'draw') for (const i of R.got) if (!INK.got.includes(i)) { if (i === v.me) { play('got'); buzz([20, 40, 60]); if (window.STAGE) STAGE.flash(.55); } else if (v.phase === 'draw') { play('other'); } } INK.got = R.got.slice();
   if (R.close && R.close !== INK.close) { INK.close = R.close; toast(t('near_')); play('close'); }
   if (v.phase === 'drawn' && INK.ph === 'draw') { play(R.got.length ? 'land' : 'sus'); if (window.STAGE) { STAGE.flash(.8); if (R.got.length) STAGE.burst(); } } INK.ph = v.phase;
