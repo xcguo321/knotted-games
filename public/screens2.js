@@ -30,11 +30,11 @@ function caseres(v) {
 
 // ---------- the end ----------
 function over(v) {
-  const ps = v.players.slice().sort((a, b) => b.score - a.score), top = ps[0].score, w = ps.filter(p => p.score === top), tm = v.teams, sep = li() ? '、' : ' & ';
-  const head = tm ? (tm[0] === tm[1] ? t('tie') : t('teamwin', { n: t(tm[0] > tm[1] ? 'red' : 'blue') })) : w.length > 3 || !top ? t('tie') : t('winner', { n: w.map(p => esc(p.name)).join(sep) }).replace(w.length > 1 && !li() ? 'wins' : '#', 'win');
+  const ps = v.players.slice().sort((a, b) => b.score - a.score), top = ps[0].score, w = ps.filter(p => p.score === top), tm = v.teams, sep = li() ? '、' : ' & ', chips = v.set.game === 'poker';
+  const head = tm ? (tm[0] === tm[1] ? t('tie') : t('teamwin', { n: t(tm[0] > tm[1] ? 'red' : 'blue') })) : (w.length > 3 && (v.set.game !== 'gomoku' || w.length === ps.length)) || !top ? t('tie') : t('winner', { n: w.map(p => esc(p.name)).join(sep) }).replace(w.length > 1 && !li() ? 'wins' : '#', 'win');
   const best = p => top && (tm ? tm[0] !== tm[1] && p.team === (tm[0] > tm[1] ? 0 : 1) : p.score === top);
   return `<div class="col end"><header class="bar">${ib('menu', 'menu', t('menu'))}<span class="sp"></span>${v.games > 1 ? txt('tonight', t('tonight')) : ''}</header><div class="main"><h1 class="big">${head}</h1>${tm ? `<div class="sides">${[0, 1].map(i => `<div><b>${tm[i]}</b>${t(i ? 'blue' : 'red')}</div>`).join('')}</div>` : ''}
-    ${hangs(inRows(ps, U.mode === 'tv' ? 10 : 5), (p, on) => `<div class="one ${best(p) ? 'win' : ''}" style="--d:${top ? Math.round(p.score / top * 100) / 100 : 0}">${spot(p, `${on} data-knots="${p.score}" ${best(p) ? 'data-win' : ''}`)}<b>${p.score}</b><span>${esc(p.name)}</span></div>`)}</div>
+    ${hangs(inRows(ps, U.mode === 'tv' ? 10 : 5), (p, on) => `<div class="one ${best(p) ? 'win' : ''}" style="--d:${top ? Math.round(p.score / top * 100) / 100 : 0}">${spot(p, `${on} data-knots="${chips ? Math.round(p.score / 200) : p.score}" ${best(p) ? 'data-win' : ''}`)}<b>${chips ? amount(p.score) : p.score}</b><span>${esc(p.name)}</span></div>`)}</div>
     <div class="foot">${boss(v) ? btn('start', t('again')) + btn('lobby', t('change'), 'alt') : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`}</div></div>`;
 }
 const passTo = (v, id) => page(v, `<div class="solo stay" style="height:min(17rem,38vh)">${spot(pl(v, id))}</div><p class="lead">${t('passto')}</p><h2 class="big">${nm(v, id)}</h2><p class="lead">${t('noPeek')}</p>`, btn('iam', t('iam', { n: nm(v, id) }), '', `data-v="${id}"`));
@@ -48,6 +48,7 @@ function localView() {
   if (hs.length === 1) { U.actor = hs[0].id; const v = see(hs[0].id); return [v, SCREEN[s.phase](v), hs[0].id]; }
   const pend = K.pending(s).filter(i => hs.some(h => h.id === i));
   if (s.phase === 'bet' && pend.length) { const v = see(null); return [v, tableBet(v), 'table']; }
+  if (s.phase === 'stone') { U.actor = pend[0] || null; const v = see(U.actor); return [v, SCREEN.stone(v), '']; } // everyone can see the board, so the phone is not passed around
   if (s.phase === 'draw') { const v = see(s.R.artist); return [v, SCREEN.draw(v), '']; }
   if (SECRET.includes(s.phase) && pend.length) {
     if (pend.includes(U.who)) { U.actor = U.who; const v = see(U.who); return [v, SCREEN[s.phase](v), U.who]; }
@@ -57,13 +58,18 @@ function localView() {
 }
 
 // ---------- putting a screen on the stage ----------
-const LIGHT = { home: [1, .13], lobby: [1, .24], word: [.62, .16], draw: [.85, .24], drawn: [1.05, .24], guess: [.5, .22], bet: [.55, .22], final: [.5, .2], reveal: [1.05, .22], finalreveal: [1, .2], hunch: [.42, .2], clue: [.42, .2], debate: [.6, .2], vote: [.42, .2], slip: [.5, .2], caseres: [1.1, .22], over: [1.15, .16], pass: [.8, .14] };
-const TINT = { home: '#5d0d18', bet: '#5d0d18', closest: '#0d2a66', survey: '#084340', untangle: '#6b350c', math: '#382068', draw: '#6b490b' };
+// The wool of every game. The blanket behind the game and its patch on the shelf have the same color.
+const TINT = { home: '#F9D8B8', draw: '#FAE4AC', poker: '#C5DCB8', hue: '#F4E9D8', race: '#FBD48C', gomoku: '#D8E1B4', mid: '#F8CDBD', bet: '#F6C5B5', closest: '#C6DAE8', survey: '#CFDEBC', untangle: '#F7D798', math: '#E0D0E8' };
+const LIGHT = { home: [1, .2], lobby: [1, .26], pass: [.94, .16], over: [1.06, .2], reveal: [1.03, .22], caseres: [1.03, .22] }; // how bright it is, and how high the window light falls
+const SAME = { drawn: 'draw', five: 'stone', raced: 'race', showdown: 'bets' }; // these follow in the same scene, so the board stays where it is
+function make() {
+  let v = null, html, who = ''; if (U.mode === 'home') html = home(); else if (U.mode === 'local') [v, html, who] = localView(); else { v = U.v; if (!v) return null; html = SCREEN[v.phase](v); }
+  const ph = v ? v.phase : 'home', scene = SAME[ph] || ph, key = v ? [U.mode, scene, scene === 'race' ? '' : v.n, v.R && v.R.clue, v.games, ['draw', 'stone'].includes(scene) ? '' : who].join() : 'home'; return [v, html, who, ph, scene, key];
+}
 function render() {
-  let v = null, html, who = '';
-  if (U.mode === 'home') html = home(); else if (U.mode === 'local') [v, html, who] = localView(); else { v = U.v; if (!v) return; html = SCREEN[v.phase](v); }
-  const ph = v ? v.phase : 'home', scene = ph === 'drawn' ? 'draw' : ph, key = v ? [U.mode, scene, v.n, v.R && v.R.clue, v.games, scene === 'draw' ? '' : who].join() : 'home', root = document.documentElement, mood = v ? v.set.game : 'home';
-  root.lang = li() ? 'zh' : 'en'; root.classList.toggle('tv', U.mode === 'tv'); root.style.setProperty('--gel', TINT[mood]); inkSync(v);
+  turnPage(); let m = make(); if (!m) return; if (m[5] !== lastKey && Object.keys(U.d).length) { U.d = {}; m = make(); } // a half-finished answer never slips into the next question
+  const [v, html, who, ph, , key] = m, root = document.documentElement, mood = v ? v.set.game : 'home';
+  root.lang = li() ? 'zh' : 'en'; root.classList.toggle('tv', U.mode === 'tv'); root.style.setProperty('--gel', TINT[mood]); inkSync(v); raceSync(v); stoneSync(v); pokerSync(v);
   if (html !== last) {
     last = html; const fresh = key !== lastKey, box = document.createElement('div'); box.innerHTML = html;
     if (fresh) {
@@ -73,14 +79,14 @@ function render() {
     } else { const n = box.firstElementChild, o = app.firstElementChild; if (o.classList.contains('in')) n.classList.add('in'); morph(o, n); }
     lastKey = key;
   }
-  yarn(v); fuse(); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
+  yarn(v); fuse(); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph] || [1, .24]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
 }
 // The right sound for a new screen, and the name of the game before its first round.
 let lastPhase = '';
 function hear(v, ph, who) {
   const from = lastPhase; lastPhase = ph; if (!v || !from) return;
   if (v.n === 1 && ['lobby', 'over'].includes(from) && !['lobby', 'over'].includes(ph)) { const c = $('#card'); c.innerHTML = `<b>${t('g_' + v.set.game)}</b><span>${t('d_' + v.set.game)}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
-  if (ph === 'reveal') play(v.R.steps ? 'land' : 'rise'); else if (ph === 'caseres') play('sus'); else if (ph === 'finalreveal') play('land'); else if (ph === 'debate') play('sus'); else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (ph !== 'over') play('swish');
+  if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'cshow') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (ph === 'finalreveal') play('land'); else if (ph === 'debate') play('sus'); else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (ph !== 'over') play('swish');
 }
 function countUp() {
   const e = $('[data-count]', app); if (!e || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -92,9 +98,17 @@ function yarn(v) {
   const h = Object.entries(v.R.yarn).filter(([a, z]) => at[a] && at[z]).map(([a, z]) => { const [x, y] = at[a], [p, q] = at[z], d = Math.abs(x - p) < 20 ? `M${x} ${y}Q${x - 120} ${(y + q) / 2} ${p} ${q}` : `M${x} ${y}Q${(x + p) / 2} ${Math.max(y, q) + 40} ${p} ${q}`; return `<path d="${d}" fill="none" stroke="#C22A22" stroke-width="5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#F2766A" stroke-width="1.500" stroke-dasharray="5 4"/>`; }).join('');
   const s = $('[data-yarn]', b); if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
 }
+const K_pend = v => U.mode === 'local' ? K.pending(L.s) : v.pend;
 let beat = 0;
 function fuse() {
   const f = $('[data-fuse]', app), v = U.mode === 'local' ? L && L.s : U.v; if (!f || !v || !v.span) return; const ms = end - performance.now(); f.style.width = Math.max(0, Math.min(1, ms / v.span)) * 100 + '%'; f.parentNode.classList.toggle('end', ms < 6000);
-  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat) play('tick'); beat = s;
+  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && v.phase !== 'showdown') play('tick'); beat = s;
+  if (ms < 500 && ms > -650 && U.mode !== 'tv') { const b = U.d.at ? 'locktap' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (b && (b === 'lockn' || ms < 150) && $(`[data-a=${b}]`, app) && K_pend(v).includes(me)) { A[b](); render(); } } // time is up: what you had chosen still counts
+}
+// The page can be turned on its side by hand, for phones that do not turn by themselves.
+function turnPage() {
+  const v = U.mode === 'local' ? L && L.s : U.v, c = document.documentElement.classList, flat_ = innerWidth > innerHeight && innerHeight < 520 && innerWidth > Math.min(screen.width, screen.height) * 1.2 && U.mode !== 'tv'; if (U.side && (!v || flat_ || v.set.game !== 'hue')) U.side = false; // an open keyboard also makes the window low, so the width decides
+  const on = !!U.side && ['ctap', 'cshow'].includes(v.phase) && sheet.hidden && !(U.mode === 'local' && v.phase === 'ctap' && people().length > 1 && !K.pending(L.s).includes(U.who)); // the screen for passing the phone is upright
+  c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style, h = vv ? vv.height : innerHeight; s.setProperty('--aw', (on ? h : innerWidth) + 'px'); s.setProperty('--ah', (on ? innerWidth : h) + 'px');
 }
 function toast(m, a) { const e = document.createElement('div'); e.innerHTML = a != null ? pic(a, 2.4) : ''; e.append(m); toastBox.append(e); while (toastBox.children.length > 3) toastBox.firstChild.remove(); setTimeout(() => e.remove(), 2700); }
