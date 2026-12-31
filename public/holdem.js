@@ -1,6 +1,6 @@
 // Texas Hold'em: dealing, blinds, betting, side pots, hand rankings, and five kinds of bot.
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./more.js')); else root.KNOT = make(root.KNOT);
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./race.js')); else root.KNOT = make(root.KNOT);
 })(typeof self !== 'undefined' ? self : this, function (K) {
   const rnd = n => Math.floor(Math.random() * n), P = (s, id) => s.players.find(p => p.id === id);
   // Everyone starts with the same play chips. The blinds go up every five hands.
@@ -50,20 +50,22 @@
     if (a.v === 'fold') { R.fold.push(id); R.last[id] = ['fold']; } else if (a.v === 'call') { const x = pay(s, id, call); R.last[id] = call > 0 ? [me.score ? 'call' : 'allin', x] : ['check']; }
     else { // to: the size of the whole bet after raising
       const to = Math.min(Math.round(a.to), all), up = to - R.cur; if (!R.can[id] || up <= 0 || (up < R.min && to < all)) return false; const first = !R.cur; pay(s, id, to - R.bet[id]);
-      if (up >= R.min) { R.min = up; for (const i of R.seats) R.can[i] = true; } R.cur = to; R.ups++; R.last[id] = [me.score ? first ? 'bet' : 'raise' : 'allin', to]; // a short all-in does not let the others raise again
+      R.push = { id, street: R.street, folds: R.fold.length }; if (up >= R.min) { R.min = up; for (const i of R.seats) R.can[i] = true; } R.cur = to; R.ups++; R.last[id] = [me.score ? first ? 'bet' : 'raise' : 'allin', to]; // a short all-in does not let the others raise again
     }
     R.did[id] = true; R.can[id] = false; step(s, id, now); return true;
   }
   const quick = (s, id, now) => bet(s, id, { v: s.R.cur > s.R.bet[id] ? 'fold' : 'call' }, now);
+  // A bluff that worked: a bet or raise after the last card made everyone fold, and at least one of them had the better hand. Only the count is kept, never the cards.
+  function bluffed(s, id) { const R = s.R, w = R.push, v = i => value(R.hole[i].concat(R.board)); return !!w && w.id === id && w.street === 3 && R.fold.slice(w.folds).some(i => v(i) > v(id)); }
   function award(s, now) {
-    const R = s.R, live = inHand(s), top = R.seats.slice().sort((a, b) => R.put[b] - R.put[a]), over = R.put[top[0]] - R.put[top[1]]; if (over > 0) { P(s, top[0]).score += over; R.put[top[0]] -= over; } // the part of a bet that nobody matched goes back
+    const R = s.R, live = inHand(s), was = { ...R.put }; if (live.length === 1 && bluffed(s, live[0])) K.stat(s, live[0], 'bluff', n => (n || 0) + 1); const top = R.seats.slice().sort((a, b) => R.put[b] - R.put[a]), over = R.put[top[0]] - R.put[top[1]]; if (over > 0) { P(s, top[0]).score += over; R.put[top[0]] -= over; } // the part of a bet that nobody matched goes back
     if (live.length > 1) { R.show = live; live.forEach(i => { R.best[i] = value(R.hole[i].concat(R.board)); }); } let low = 0, left = pot(s);
     for (const lv of [...new Set(live.map(i => R.put[i]))].sort((a, b) => a - b)) { // the main pot first, then the side pots
       const sum = R.seats.reduce((a, i) => a + Math.min(R.put[i], lv) - Math.min(R.put[i], low), 0), who = live.filter(i => R.put[i] >= lv), hi = Math.max(...who.map(i => R.best[i] || 0)), w = after(s, R.btn).filter(i => who.includes(i) && (R.best[i] || 0) === hi), each = Math.floor(sum / w.length); low = lv; if (!sum) continue;
       w.forEach((i, k) => { const x = each + (k < sum - each * w.length ? 1 : 0); R.win[i] = (R.win[i] || 0) + x; P(s, i).score += x; }); left -= sum; const p = R.pots[R.pots.length - 1]; if (p && p.who.join() === w.join()) p.n += sum; else R.pots.push({ n: sum, who: w });
     }
     if (left > 0) { const i = R.pots.length ? R.pots[R.pots.length - 1].who[0] : live[0]; P(s, i).score += left; R.win[i] = (R.win[i] || 0) + left; }
-    R.turn = null; R.k++; R.out = R.seats.filter(i => !P(s, i).score); K.go(s, 'showdown', now, s.pass ? 0 : live.length > 1 ? 9000 : 3600);
+    R.turn = null; R.k++; R.out = R.seats.filter(i => !P(s, i).score); R.out.forEach(i => { s.bust[i] = s.n + was[i] / 1e7; }); K.go(s, 'showdown', now, s.pass ? 0 : live.length > 1 ? 9000 : 3600);
   }
 
   // ---------- the bots ----------
@@ -83,7 +85,7 @@
 
   K.plug('poker', {
     min: 2, rounds: [10, 20, 99], times: [0, 20, 30, 45], def: s => [20, s.local ? 0 : 30],
-    start(s, now) { const L = K.live(s); L.forEach(p => { p.score = CHIPS; }); s.btn = L[rnd(L.length)].id; s.style = {}; const k = K.shuffle(Object.keys(STYLES)); L.filter(p => p.bot).forEach((p, i) => { s.style[p.id] = k[i % k.length]; }); hand(s, now); },
+    start(s, now) { const L = K.live(s); s.bust = {}; L.forEach(p => { p.score = CHIPS; }); s.btn = L[rnd(L.length)].id; s.style = {}; const k = K.shuffle(Object.keys(STYLES)); L.filter(p => p.bot).forEach((p, i) => { s.style[p.id] = k[i % k.length]; }); hand(s, now); },
     pending: s => s.phase === 'bets' && s.R.turn ? [s.R.turn] : [],
     act(s, id, a, now, boss) {
       if (a.t === 'bet' && s.phase === 'bets' && id === s.R.turn && ['fold', 'call', 'raise'].includes(a.v)) return (a.v !== 'raise' || Number.isFinite(a.to)) && bet(s, id, a, now) ? { ok: true } : null;
