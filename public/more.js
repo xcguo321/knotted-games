@@ -186,7 +186,7 @@
   // ---------- connecting the games to the engine ----------
   const on = s => s.phase !== 'lobby' && s.phase !== 'over' && PLUG[s.set.game];
   K.plug = (name, g) => { PLUG[name] = g; K.GAMES[name] = { min: g.min, rounds: g.rounds }; }; for (const k in PLUG) K.plug(k, PLUG[k]);
-  K.timers = g => PLUG[g] ? PLUG[g].times : old.timers(g); K.teamed = g => !['race', 'poker', 'relay'].includes(g); K.modes = g => PLUG[g] && PLUG[g].modes || [];
+  K.timers = g => PLUG[g] ? PLUG[g].times : old.timers(g); K.teamed = g => !['race', 'poker', 'relay', 'rank', 'survey', 'punch', 'plot', 'legit'].includes(g); K.modes = g => PLUG[g] && PLUG[g].modes || [];
   K.act = (s, id, a, now) => {
     const boss = id === 'table' || id === s.lead, g = on(s), name = s.set.game; if (!a || typeof a !== 'object') return { err: 'no' };
     if (g && a.t === 'end') { if (!boss) return { err: 'no' }; g.stop ? g.stop(s, now) : end(s, now); return { ok: true }; } if (g) return g.act(s, id, a, now, boss) || { err: 'no' };
