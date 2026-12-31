@@ -30,7 +30,7 @@ function connect(first) {
   w.onmessage = e => {
     const m = JSON.parse(e.data); heard = true; NET.tries = 0;
     if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); here_('room'); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = true; const late = NET.late; NET.late = []; late.forEach(x => { if (now() - x[1] < 6000) send(x[0]); }); }
-    if (m.t === 'view') { const was = U.v; U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) play('join', p.av); }); }
+    if (m.t === 'view') { const was = U.v; U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); freshSheet(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) play('join', p.av); }); }
     if (m.t === 'ink') inkIn(m); if (m.t === 'inkat' && m.r === INK.r) INK.sent = m.n;
     if (m.t === 'react') { const p = U.v && U.v.players.find(x => x.id === m.id); if (p) toast(T.rx[li()][m.e], p.av); }
     if (m.t === 'err') { toast(t('e_' + m.m)); if (m.m === 'room' && NET.want && NET.want.t === 'back') { mem.set('kg_room', null); quit(); } }
@@ -41,7 +41,7 @@ function quit() { here_(0); NET.want = null; NET.late = []; clearTimeout(NET.t);
 function send(a, as) {
   if (U.mode === 'local') {
     const r = K.act(L.s, as || 'table', a, now()); if (r.err === 'few') toast(t('few', { n: r.n })); if (r.err === 'solo') toast(t('solo'));
-    if (as) U.who = null; saveLocal(); render(); return r;
+    if (as) U.who = r.ok && K.pending(L.s).includes(as) ? as : null; saveLocal(); render(); return r; // the same person goes on, so the phone stays where it is
   }
   if (NET.in && NET.ws.readyState === 1) NET.ws.send(JSON.stringify({ t: 'act', a })); else NET.late.push([a, now()]); // a tap made while reconnecting is sent right after
 }
