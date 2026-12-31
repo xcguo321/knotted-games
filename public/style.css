@@ -75,7 +75,9 @@ h1, h2, .big { font-weight: 900; line-height: 1.04; letter-spacing: -.012em; tex
 .logo b.zh { font-size: 1.9rem; letter-spacing: .04em; }
 .hero { flex: 0 1 14.5rem; min-height: 8rem; width: 100%; display: block; margin-top: clamp(1rem, 5.6vh, 4rem); }
 .spot { display: block; width: 100%; height: 100%; font-style: normal; }
-.flat .logo::before { content: "knotted"; font-weight: 900; font-size: 4.6rem; line-height: 1; display: block; text-align: center; }
+.flat .logo { aspect-ratio: auto; text-align: center; }
+.flat .logo::before { content: "knotted"; font-weight: 900; font-size: 4.6rem; line-height: 1; display: block; }
+.flat .logo b { position: static; display: block; margin-top: .5rem; }
 .flat .spot::before { display: grid; place-items: end center; height: 100%; font-size: 3.4rem; line-height: 1; }
 
 /* Lobby */
@@ -194,7 +196,9 @@ h1, h2, .big { font-weight: 900; line-height: 1.04; letter-spacing: -.012em; tex
 
 /* Draw & Guess */
 .board { width: min(100%, calc(var(--vh, 100dvh) - var(--rest))); aspect-ratio: 1; margin: 0 auto; touch-action: none; position: relative; flex: none; }
-.board canvas { width: 100%; height: 100%; border-radius: 8%; background: #F3E8D3; }
+html:not(.lit) .board { border-radius: 8%; background: #F3E8D3; }
+.board canvas { width: 100%; height: 100%; display: block; }
+.lit .board canvas { display: none; }
 .board.mine { cursor: crosshair; }
 .drawing .main { gap: .9rem; overflow: hidden; }
 .drawing { --rest: 16rem; } .shown { --rest: 20.5rem; } .kb .drawing { --rest: 10rem; }
