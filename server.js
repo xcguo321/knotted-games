@@ -2,6 +2,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const C = require('./public/content.js'), K = require('./public/party.js');
+K.facts = require('./facts.js'); // the answers of Sounds Legit stay here
 
 // Optional: your older question file. Put it at data/cards.json and it is added to the pack.
 const old = path.join(__dirname, 'data', 'cards.json');
@@ -57,7 +58,7 @@ const tell = (w, m) => { if (w && w.readyState === 1) w.send(JSON.stringify(m));
 const each = (R, f) => { for (const x of R.keys.values()) if (x.w) f(x); };
 function push(R) {
   const now = Date.now(), end = ['over', 'standing', 'champion'].includes(R.s.phase);
-  each(R, x => { const v = K.view(R.s, x.id, now); if (end && x.id === R.s.lead) v.used = R.s.used.slice(-240); tell(x.w, { t: 'view', v }); news(R, x); }); // the host's phone remembers what came up, so the next room starts with something else
+  each(R, x => { const v = K.view(R.s, x.id, now); if (end && x.id === R.s.lead) v.used = R.s.used.slice(-400); tell(x.w, { t: 'view', v }); news(R, x); }); // the host's phone remembers what came up, so the next room starts with something else
 }
 // New chat messages, guesses and private hints. Whoever just came in gets all that they are allowed to read.
 function news(R, x) { const all = x.read == null, m = K.log(R.s, x.id, x.read || 0); x.read = R.s.logN; if (all || m.length) tell(x.w, { t: 'log', all, m }); }
@@ -80,7 +81,7 @@ function hear(w, d) {
   const now = Date.now(); if (m.t === 'sync') return tell(w, { t: 'sync', c: m.c, s: now }); const av = Number.isInteger(m.av) && m.av >= 0 && m.av < K.AVATARS ? m.av : null, tab = typeof m.tab === 'string' ? m.tab.slice(0, 12) : '';
   if (m.t === 'host') {
     if (rooms.size > 500) return tell(w, { t: 'err', m: 'full' });
-    const used = Array.isArray(m.used) ? m.used.filter(u => typeof u === 'string' && u.length < 48).slice(-240) : [], R = { s: K.create({ code: newCode(), used }), keys: new Map(), at: now }, k = key(), x = { id: null };
+    const used = Array.isArray(m.used) ? m.used.filter(u => typeof u === 'string' && u.length < 48).slice(-400) : [], R = { s: K.create({ code: newCode(), used, talk: m.lang }), keys: new Map(), at: now }, k = key(), x = { id: null };
     if (!m.tv) { x.id = 'p' + key().slice(0, 8); if (K.join(R.s, { id: x.id, name: m.name, av }).err) return tell(w, { t: 'err', m: 'name' }); }
     R.keys.set(k, x); rooms.set(R.s.code, R); return seat(w, R, k, x, tab);
   }

@@ -218,19 +218,20 @@ function hang(id, av, o, seen) {
   seen.add(id); let a = cast.get(id); if (a && a.av !== av) { const b = new Hang(id, av, a.dye); Object.assign(b, { to: a.to, x: a.x, y: a.y, len: a.len, s: a.s, th: a.th, w: a.w, rope: a.rope, wyaw: 11 }); a.drop(); cast.set(id, a = b); }
   if (!a) cast.set(id, a = new Hang(id, av, o.dye)); a.gone = false; a.rope = o.rope || null; a.aim(o); return a;
 }
+let tiny = false; // a winner on a full page has no room for the toy, but still gets the confetti
 function sync() { // while the name of a game is shown, the stage stays empty
-  size(); const root = document.documentElement.classList.contains('intro') ? new DocumentFragment() : app, seen = new Set(), used = new Set(), le = root.querySelector('[data-logo]'), be = root.querySelector('[data-board]'), ge = root.querySelector('[data-goban]');
+  let few = false; size(); const root = document.documentElement.classList.contains('intro') ? new DocumentFragment() : app, seen = new Set(), used = new Set(), le = root.querySelector('[data-logo]'), be = root.querySelector('[data-board]'), ge = root.querySelector('[data-goban]');
   if (le) { const r = box(le); if (!logo.on) { logo.on = true; logo.t = calm ? 9 : 0; logo.out = 0; logo.g.position.y = 0; logo.s = 0; } layLogo(r); } else if (logo.on) { logo.on = false; logo.out = .001; }
   root.querySelectorAll('[data-rope]').forEach(e => {
     const d = JSON.parse(e.dataset.rope), r = box(e); used.add(d.id); let p = ropes.get(d.id); if (p && p.dye !== !!d.dye) { p.end(); p = null; } if (!p) ropes.set(d.id, p = new Rope(d.dye)); const X = p.set(r, d, e.dataset.rope), lev = [], z = d.size;
     if (d.marks) d.marks.slice().sort((a, b) => a.v - b.v).forEach((m, i) => { const x = X(m.v); let l = 0; while (lev[l] != null && x - lev[l] < z * .8) l++; lev[l] = x; hang('m' + m.id, m.av, { x, top: p.at(x), y: p.y - z * .98 - l * z * .92, s: z * .74, z: l * -8, wait: d.slide ? 0 : .12 + i * .06, stiff: d.slide ? 7 : 1, rope: p, r: d.slide ? 3 : 0 }, seen); });
   });
   root.querySelectorAll('[data-toy]').forEach((e, i) => {
-    const r = box(e), d = e.dataset; if (!r.h) return; const tied = d.tied != null && logo.end, p = d.on ? ropes.get(d.on) : null, s = d.tied != null ? r.h * .74 : Math.min(r.h * .72, r.w * .86, 230), x = tied ? logo.end[0] : wx(r.cx);
+    const r = box(e), d = e.dataset; if (!r.h) return; if (d.win != null && r.h < 64) { few = true; if (!tiny) { tiny = true; setTimeout(() => { if (!tiny) return; burst(0, H * .28); hit(.9); if (S.onwin) S.onwin(); }, calm ? 0 : 900); } return; } const tied = d.tied != null && logo.end, p = d.on ? ropes.get(d.on) : null, s = d.tied != null ? r.h * .74 : Math.min(r.h * .72, r.w * .86, 230), x = tied ? logo.end[0] : wx(r.cx);
     const a = hang(d.toy, +d.av, { x, y: d.tied != null ? wy(r.cy) - s * .02 : wy(r.y + r.h) + s * .54, top: tied ? logo.end[1] + 3 : p ? p.at(x) : H / 2 + 50, s, r: tied ? logo.r : d.knots != null ? Math.max(2.3, s * .04) : 0, wait: tied ? (logo.t < 1.6 ? 1.6 : .1) : i * .07, z: 0, stiff: 1, rope: p, dye: tied ? BERRY : CREAM }, seen); if (d.knots != null) a.tie(Math.min(80, +d.knots)); else if (a.knots.length) a.tie(0);
     if (d.win != null && !a.won) setTimeout(() => { if (!a.won || a.gone) return; a.wyaw += 13; a.vl -= 260; burst(a.x, a.y - a.len); hit(.9); if (S.onwin) S.onwin(); }, calm ? 0 : 900); a.won = d.win != null;
   });
-  for (const [id, a] of cast) if (!seen.has(id) && !a.gone) { a.gone = true; if (a.rope) { a.rope = null; a.to.top = H / 2 + 80; } } for (const [id, p] of ropes) if (!used.has(id) && !p.gone) { p.gone = true; p.t = 0; }
+  tiny = few; for (const [id, a] of cast) if (!seen.has(id) && !a.gone) { a.gone = true; if (a.rope) { a.rope = null; a.to.top = H / 2 + 80; } } for (const [id, p] of ropes) if (!used.has(id) && !p.gone) { p.gone = true; p.t = 0; }
   board.place(be ? { ...box(be), wx, wy } : null); goban.place(ge ? { ...box(ge), wx, wy } : null); if (ge) goban.show(JSON.parse(ge.dataset.goban)); wake();
 }
 
@@ -263,7 +264,7 @@ function wake() { dirty = 3; lazy = false; if (!running) { running = true; befor
 function pictures() {
   const n = 224, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(16, 1, .1, 20), k = new THREE.DirectionalLight('#fff0dc', 2), out = [], k2 = document.createElement('canvas'), x = k2.getContext('2d'); k2.width = k2.height = n; k.position.set(-2, 3.4, 5); s.add(k, new THREE.HemisphereLight('#fff8ee', '#e2a884', .9)); s.environment = scene.environment; s.environmentIntensity = .7; gl.setPixelRatio(1); gl.setSize(n, n, false); gl.setClearColor(0, 0);
   const snap = o => { s.add(o); gl.render(s, c); s.remove(o); x.clearRect(0, 0, n, n); x.drawImage(canvas, 0, 0, n, n); return k2.toDataURL('image/png'); };
-  for (let i = 0; i < 10; i++) { const o = new THREE.Group(), b = body(i); b.rotation.y = -.2; b.rotation.x = .04; o.add(b); const tall = i === 8, wide = i === 1; c.position.set(0, tall ? .19 : wide ? .01 : .05, tall ? 5.2 : wide ? 4.35 : 4.05); c.lookAt(0, tall ? .2 : wide ? .02 : .06, 0); out.push(snap(o)); }
+  for (let i = 0; i < COLORS.length; i++) { const o = new THREE.Group(), b = body(i); b.rotation.y = -.2; b.rotation.x = .04; o.add(b); const tall = i === 8, wide = i === 1 || i === 10; c.position.set(0, tall ? .19 : wide ? .01 : .05, tall ? 5.2 : i === 12 ? 4.5 : wide ? 4.35 : 4.05); c.lookAt(0, tall ? .2 : wide ? .02 : .06, 0); out.push(snap(o)); }
   W = H = 0; return out;
 }
 

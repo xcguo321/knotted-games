@@ -1,9 +1,9 @@
 // ---------- connection to the game: on this phone, or through a room ----------
 const now = () => Date.now();
-const saveLocal = () => { if (L) mem.set('kg_game', L.s.phase === 'over' ? null : { at: now(), s: L.s }); mem.set('kg_used', L ? L.s.used.slice(-160) : mem.get('kg_used')); };
+const saveLocal = () => { if (L) mem.set('kg_game', L.s.phase === 'over' ? null : { at: now(), s: L.s }); mem.set('kg_used', L ? L.s.used.slice(-400) : mem.get('kg_used')); };
 const people = () => L ? K.humans(L.s) : [];
 function openLocal(bots) {
-  chatReset(); L = { s: K.create({ local: true, used: mem.get('kg_used') || [] }) }; const names = mem.get('kg_names') || [];
+  chatReset(); L = { s: K.create({ local: true, talk: U.lang, used: mem.get('kg_used') || [] }) }; const names = mem.get('kg_names') || [];
   for (let i = 0; i < (bots ? 1 : 3); i++) K.join(L.s, { id: 'h' + i, name: names[i] || t('player', { n: i + 1 }) });
   if (bots) for (let i = 0; i < 3; i++) K.addBot(L.s);
   U.mode = 'local'; U.who = null; U.d = {}; here_('one'); render();
@@ -50,13 +50,13 @@ function connect(first) {
 // The server has seen a message. Its answer is only for this phone, such as whether a guess was close.
 function answered(m) {
   const i = NET.out.findIndex(x => x.m.q === m.q), x = i >= 0 ? NET.out.splice(i, 1)[0].m : null, r = m.r || {}; if (!x) return; const text = x.t === 'chat' ? x.x : x.a.t === 'say' ? x.a.x : null;
-  if (text != null && (r.m != null || (x.t === 'act' && r.err))) return said_(text, r); if (x.t === 'chat' && r.err) return toast(t(r.err === 'slow' || r.err === 'cool' ? 'slower' : 'onlyemoji')); if (r.err === 'taken') { toast(t('taken_')); play('close'); } if (r.err === 'empty') toast(t('emptyb'));
+  if (text != null && (r.m != null || (x.t === 'act' && r.err))) return said_(text, r); if (x.t === 'chat' && r.err) return toast(t({ slow: 'slower', cool: 'slower', rank: 'e_rank', task: 'e_task', pause: 'paused_' }[r.err] || 'onlyemoji')); if (r.err) oops(r, x.a);
 }
 function halt() { NET.want = null; NET.in = NET.sat = false; NET.out = []; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } }
 function quit() { here_(0); halt(); chatReset(); TALK.room = ''; L = null; U.mode = 'home'; U.v = null; U.who = null; U.d = {}; closeSheet(); render(); }
 function send(a, as) {
   if (U.mode === 'local') {
-    const r = K.act(L.s, as || 'table', a, now()); if (r.err === 'few') toast(t('few', { n: r.n })); if (r.err === 'solo') toast(t('solo')); if (r.err === 'taken') toast(t('taken_')); if (r.err === 'empty') toast(t('emptyb'));
+    const r = K.act(L.s, as || 'table', a, now()); if (r.err) oops(r, a);
     if (as) U.who = r.ok && K.pending(L.s).includes(as) ? as : null; saveLocal(); render(); return r; // the same person goes on, so the phone stays where it is
   }
   const m = { t: 'act', q: NET.id + '.' + ++NET.n, a }; NET.out.push({ m, at: now() }); wire(m); // without a connection it waits, and goes out as soon as there is one

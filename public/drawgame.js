@@ -210,5 +210,5 @@
     if (s.phase === 'word') { if (mine) o.words = R.three.map(w => [w.en[0], w.zh[0], w.kind]); return v; }
     if (s.phase === 'drawn' || mine) o.word = [R.word.en[0], R.word.zh[0]]; else o.hint = hint(R); if (g && g.cool > now) o.cool = g.cool - now; if (s.phase === 'drawn') o.art = R.art; return v;
   };
-  K.match = match; K.words = W; return K;
+  Object.assign(K, { match, words: W, tidy, SIMP, edits: far, single: w => one(one(w)) }); return K;
 });
