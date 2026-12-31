@@ -31,7 +31,7 @@ function caseres(v) {
 // ---------- the end ----------
 function over(v) {
   const ps = v.players.slice().sort((a, b) => b.score - a.score), top = ps[0].score, w = ps.filter(p => p.score === top), tm = v.teams, sep = li() ? '、' : ' & ', chips = v.set.game === 'poker';
-  const head = tm ? (tm[0] === tm[1] ? t('tie') : t('teamwin', { n: t(tm[0] > tm[1] ? 'red' : 'blue') })) : (w.length > 3 && (v.set.game !== 'gomoku' || w.length === ps.length)) || !top ? t('tie') : t('winner', { n: w.map(p => esc(p.name)).join(sep) }).replace(w.length > 1 && !li() ? 'wins' : '#', 'win');
+  const head = tm ? (tm[0] === tm[1] ? t('tie') : t('teamwin', { n: t(tm[0] > tm[1] ? 'red' : 'blue') })) : (w.length > 1 && w.length === ps.length) || (w.length > 3 && v.set.game !== 'gomoku') || !top ? t('tie') : t('winner', { n: w.map(p => esc(p.name)).join(sep) }).replace(w.length > 1 && !li() ? 'wins' : '#', 'win');
   const best = p => top && (tm ? tm[0] !== tm[1] && p.team === (tm[0] > tm[1] ? 0 : 1) : p.score === top);
   return `<div class="col end"><header class="bar">${ib('menu', 'menu', t('menu'))}<span class="sp"></span>${v.games > 1 ? txt('tonight', t('tonight')) : ''}</header><div class="main"><h1 class="big">${head}</h1>${tm ? `<div class="sides">${[0, 1].map(i => `<div><b>${tm[i]}</b>${t(i ? 'blue' : 'red')}</div>`).join('')}</div>` : ''}
     ${hangs(inRows(ps, U.mode === 'tv' ? 10 : 5), (p, on) => `<div class="one ${best(p) ? 'win' : ''}" style="--d:${top ? Math.round(p.score / top * 100) / 100 : 0}">${spot(p, `${on} data-knots="${chips ? Math.round(p.score / 200) : p.score}" ${best(p) ? 'data-win' : ''}`)}<b>${chips ? amount(p.score) : p.score}</b><span>${esc(p.name)}</span></div>`)}</div>
