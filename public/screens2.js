@@ -77,7 +77,7 @@ function render() {
 function countUp() {
   const e = $('[data-count]', app); if (!e || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const a = +e.dataset.count, k = e.dataset.k, from = k === 'y' ? a - 60 : 0, t0 = performance.now(), txt = e.textContent;
-  const step = n => { const x = Math.min(1, (n - t0) / 1500), z = 1 - (1 - x) ** 3; if (!e.isConnected) return; e.textContent = x < 1 ? cnum(Math.round(from + (a - from) * z), k) : txt; if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  const step = n => { const x = Math.max(0, Math.min(1, (n - t0) / 1500)), z = 1 - (1 - x) ** 3; if (!e.isConnected) return; e.textContent = x < 1 ? cnum(Math.round(from + (a - from) * z), k) : txt; if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
 function yarn(v) {
   const b = $('[data-board]', app); if (!b || !v || !v.R || !v.R.yarn) return; const o = b.getBoundingClientRect(), at = {};
