@@ -1,7 +1,7 @@
 // Runs rooms for many phones. Start with: npm start
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const C = require('./public/content.js'), K = require('./public/drawgame.js');
+const C = require('./public/content.js'), K = require('./public/holdem.js');
 
 // Optional: your older question file. Put it at data/cards.json and it is added to the pack.
 const old = path.join(__dirname, 'data', 'cards.json');
@@ -119,7 +119,7 @@ function plain(q, r) {
 }
 setInterval(() => { const now = Date.now(); for (const w of [...pipes.values()]) { if (w.res && now - w.at > 15000) w.flush(); else if (!w.res && now - w.at > 12000) { w.close(); gone(w); } } }, 1000);
 
-setInterval(() => { const now = Date.now(); for (const [c, R] of rooms) { try { if (K.tick(R.s, now)) push(R); relay(R); } catch (e) { console.log('Closed a broken room:', e.message); rooms.delete(c); } if (now - R.at > 3 * 3600e3 || (![...R.keys.values()].some(x => x.w) && now - R.at > 20 * 60e3)) rooms.delete(c); } }, 250);
+setInterval(() => { const now = Date.now(); for (const [c, R] of rooms) { try { if (K.tick(R.s, now)) push(R); relay(R); } catch (e) { console.log('Closed a broken room:', e.message); rooms.delete(c); } if (now - R.at > 3 * 3600e3 || (![...R.keys.values()].some(x => x.w) && now - R.at > 20 * 60e3)) rooms.delete(c); } }, 100);
 setInterval(() => { for (const w of [...wss.clients, ...pipes.values()]) w.n = w.k = 0; }, 5000);
 setInterval(() => { for (const w of wss.clients) { if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } }, 25000);
 server.listen(process.env.PORT || 3000, () => console.log('Knotted Games is on port ' + (process.env.PORT || 3000)));
