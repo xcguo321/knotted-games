@@ -6,10 +6,10 @@ function openLocal(bots) {
   L = { s: K.create({ local: true, used: mem.get('kg_used') || [] }) }; const names = mem.get('kg_names') || [];
   for (let i = 0; i < (bots ? 1 : 3); i++) K.join(L.s, { id: 'h' + i, name: names[i] || t('player', { n: i + 1 }) });
   if (bots) for (let i = 0; i < 3; i++) K.addBot(L.s);
-  U.mode = 'local'; U.who = null; U.d = {}; render();
+  U.mode = 'local'; U.who = null; U.d = {}; here_('one'); render();
 }
-// Remembers that this tab is in a room, so a reload goes straight back in.
-const here_ = on => { try { on ? sessionStorage.setItem('kg_in', '1') : sessionStorage.removeItem('kg_in'); } catch (e) { } };
+// Remembers what this tab is playing, so a reload goes straight back in.
+const here_ = x => { try { x ? sessionStorage.setItem('kg_in', x) : sessionStorage.removeItem('kg_in'); } catch (e) { } };
 const NET = { ws: null, tries: 0, want: null, plain: false, in: false, late: [] };
 // Works like a WebSocket, but with plain requests, for networks that block the real thing.
 function plainSocket() {
@@ -29,7 +29,7 @@ function connect(first) {
   if (!NET.plain) setTimeout(() => { if (w.readyState === 0) w.close(); }, 6000);
   w.onmessage = e => {
     const m = JSON.parse(e.data); heard = true; NET.tries = 0;
-    if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); here_(1); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = true; const late = NET.late; NET.late = []; late.forEach(x => { if (now() - x[1] < 6000) send(x[0]); }); }
+    if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); here_('room'); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = true; const late = NET.late; NET.late = []; late.forEach(x => { if (now() - x[1] < 6000) send(x[0]); }); }
     if (m.t === 'view') { const was = U.v; U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) play('join', p.av); }); }
     if (m.t === 'ink') inkIn(m); if (m.t === 'inkat' && m.r === INK.r) INK.sent = m.n;
     if (m.t === 'react') { const p = U.v && U.v.players.find(x => x.id === m.id); if (p) toast(T.rx[li()][m.e], p.av); }
