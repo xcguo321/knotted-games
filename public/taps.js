@@ -107,7 +107,7 @@ setInterval(() => { if (U.mode === 'local' && L) { if (sheet.hidden && K.tick(L.
 // The stage loads after the page. From then on it draws everything that hangs.
 addEventListener('stage', () => {
   const S = window.STAGE, s = document.createElement('style'); s.textContent = S.pictures.map((u, i) => `.p${i}{background-image:url(${u})}`).join(''); document.head.append(s); document.documentElement.classList.add('lit'); document.documentElement.classList.remove('flat');
-  S.onknot = i => play('knot', i); S.onland = () => { play('land'); buzz(25); }; S.onwin = () => { play('win'); buzz([30, 60, 90]); }; if (INK.r) redraw(); render();
+  S.onknot = i => play('knot', i); S.onland = () => { play('land'); buzz(25); }; S.onwin = () => { play('win'); buzz([30, 60, 90]); }; S.onbump = k => { play('bump', k); if (k > .12) buzz(Math.round(4 + k * 10)); }; if (INK.r) redraw(); render();
 });
 // No 3D on this phone, or it did not arrive: show the simple look instead.
 const plainLook = () => { if (!window.STAGE) document.documentElement.classList.add('flat'); };
