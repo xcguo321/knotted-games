@@ -30,8 +30,8 @@ function caseres(v) {
 
 const passTo = (v, id) => page(v, `<div class="solo stay" style="height:min(17rem,38vh)">${spot(pl(v, id))}</div><p class="lead">${t('passto')}</p><h2 class="big">${nm(v, id)}</h2><p class="lead">${t('noPeek')}</p>`, btn('iam', t('iam', { n: nm(v, id) }), '', `data-v="${id}"`));
 
-const SCREEN = { lobby, guess, bet, final, reveal, finalreveal: finalReveal, hunch, clue, debate, vote, slip, caseres };
-const SECRET = ['guess', 'final', 'hunch', 'clue', 'word'];
+const SCREEN = { lobby, guess, bet, reveal, hunch, clue, debate, vote, slip, caseres };
+const SECRET = ['guess', 'hunch', 'clue', 'word'], HANDOFF = {}, AFTER = []; // phases for one person's eyes, screens for passing the phone on that show more than a name, and what happens after every screen
 
 // On a shared phone, decide whose turn it is to hold it.
 function localView() {
@@ -39,23 +39,24 @@ function localView() {
   if (hs.length === 1) { U.actor = hs[0].id; const v = see(hs[0].id); return [v, SCREEN[s.phase](v), hs[0].id]; }
   const pend = K.pending(s).filter(i => hs.some(h => h.id === i));
   if (s.phase === 'bet' && pend.length) { const v = see(null); return [v, tableBet(v), 'table']; }
-  if (['stone', 'ctap'].includes(s.phase)) { U.actor = pend[0] || null; const v = see(U.actor); return [v, SCREEN[s.phase](v), '']; } // everyone can see the board, so the phone is not passed around
+  if (['stone', 'ctap', 'tjudge'].includes(s.phase)) { U.actor = pend[0] || null; const v = see(U.actor); return [v, SCREEN[s.phase](v), '']; } // everyone can see the board, so the phone is not passed around
   if (s.phase === 'draw') { const v = see(s.R.artist); return [v, SCREEN.draw(v), '']; }
   if (SECRET.includes(s.phase) && pend.length) {
     if (pend.includes(U.who)) { U.actor = U.who; const v = see(U.who); return [v, SCREEN[s.phase](v), U.who]; }
-    const v = see(null); return [v, passTo(v, pend[0]), 'pass' + pend[0]];
+    const v = see(null); return [v, (HANDOFF[s.phase] || passTo)(v, pend[0]), 'pass' + pend[0]];
   }
   const v = see(null); return [v, SCREEN[s.phase](v), ''];
 }
 
 // ---------- putting a screen on the stage ----------
 // The wool of every game. The blanket behind the game and its patch on the shelf have the same color.
-const TINT = { home: '#F9D8B8', draw: '#FAE4AC', relay: '#F9D3C4', poker: '#C5DCB8', hue: '#F4E9D8', race: '#FBD48C', gomoku: '#D8E1B4', mid: '#F8CDBD', bet: '#F6C5B5', closest: '#C6DAE8', survey: '#CFDEBC', untangle: '#F7D798', math: '#E0D0E8' };
+const TINT = { home: '#F9D8B8', draw: '#FAE4AC', relay: '#F9D3C4', rank: '#BFE0D8', punch: '#FFCDA6', plot: '#F3C8D6', legit: '#CDDFF1', poker: '#C5DCB8', hue: '#F4E9D8', race: '#FBD48C', gomoku: '#D8E1B4', mid: '#F8CDBD', bet: '#F6C5B5', closest: '#C6DAE8', survey: '#CFDEBC', untangle: '#F7D798', math: '#E0D0E8' };
 const LIGHT = { home: [1, .2], lobby: [1, .26], pass: [.94, .16], over: [1.06, .2], reveal: [1.03, .22], caseres: [1.03, .22] }; // how bright it is, and how high the window light falls
-const SAME = { drawn: 'draw', five: 'stone', raced: 'race', showdown: 'bets', cshow: 'ctap' }; // these follow in the same scene, so the board stays where it is
+const SAME = { drawn: 'draw', five: 'stone', raced: 'race', showdown: 'bets', cshow: 'ctap', rtalk: 'rplace', rflip: 'rplace', pshow: 'pduel' };
+const PART = { survey: R => R.try, punch: R => R.i, plot: R => R.q.id, legit: R => R.q[0] + (R.now || '') }; // what makes a new page within the same round // these follow in the same scene, so the board stays where it is
 function make() {
   let v = null, html, who = ''; if (U.mode === 'home') html = home(); else if (U.mode === 'local') [v, html, who] = localView(); else { v = U.v; if (!v) return null; html = SCREEN[v.phase](v); }
-  const ph = v ? v.phase : 'home', scene = SAME[ph] || ph, key = v ? [U.mode, scene, scene === 'race' ? '' : v.n, v.R && v.R.clue, v.games, ['draw', 'stone', 'ctap'].includes(scene) ? '' : who].join() : 'home'; return [v, html, who, ph, scene, key];
+  const ph = v ? v.phase : 'home', scene = SAME[ph] || ph, key = v ? [U.mode, scene, scene === 'race' ? '' : v.n, v.R && (PART[v.set.game] ? PART[v.set.game](v.R) : v.R.clue), v.games, ['draw', 'stone', 'ctap'].includes(scene) ? '' : who].join() : 'home'; return [v, html, who, ph, scene, key];
 }
 function render() {
   turnPage(); let m = make(); if (!m) return; if (m[5] !== lastKey && Object.keys(U.d).length) { U.d = {}; m = make(); } // a half-finished answer never slips into the next question
@@ -70,14 +71,15 @@ function render() {
     } else { const n = box.firstElementChild, o = app.firstElementChild; if (o.classList.contains('in')) n.classList.add('in'); morph(o, n); }
     lastKey = key;
   }
-  yarn(v); fuse(); quiltSync(v); artSync(v); fitBoard(v); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph] || [1, .24]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
+  yarn(v); fuse(); quiltSync(v); artSync(v); fitBoard(v); for (const f of AFTER) f(v, ph, who); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph] || [1, .24]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
 }
-// The right sound for a new screen, and the name of the game before its first round.
-let lastPhase = '';
+// The right sound for a new screen, and the name of the game before its first round. NEWS: other moments that get a title of their own.
+let lastPhase = ''; const NEWS = {};
 function hear(v, ph, who) {
   const from = lastPhase; lastPhase = ph; if (!v || !from) return;
-  if (v.n === 1 && ['lobby', 'over', 'standing', 'champion'].includes(from) && !['lobby', 'over', 'standing', 'champion'].includes(ph)) { const c = $('#card'); c.innerHTML = `<b>${t('g_' + v.set.game)}</b><span>${v.set.game === 'race' && v.set.mode !== 'classic' ? t('m_' + v.set.mode) + (li() ? '：' : ': ') + t('d_race_' + v.set.mode) : t('d_' + v.set.game)}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
-  if (['over', 'champion'].includes(ph) && !window.STAGE) play('win'); if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'standing' || ph === 'voted') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (ph === 'finalreveal') play('land'); else if (ph === 'debate') play('sus'); else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (!['over', 'champion'].includes(ph)) play('swish');
+  const idle = x => ['lobby', 'over', 'standing', 'champion'].includes(x), g = v.set.game, card = v.n === 1 && idle(from) && !idle(ph) ? [t('g_' + g), g === 'race' && v.set.mode !== 'classic' ? t('m_' + v.set.mode) + (li() ? '：' : ': ') + t('d_race_' + v.set.mode) : t('d_' + g)] : NEWS[ph] && from !== ph ? NEWS[ph](v, from) : null;
+  if (card) { const c = $('#card'); c.innerHTML = `<b>${card[0]}</b><span>${card[1]}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
+  if (['over', 'champion'].includes(ph) && !window.STAGE) play('win'); if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'standing' || ph === 'voted') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (['debate', 'stalk', 'smiss', 'sres'].includes(ph)) play('sus'); else if (['tshow', 'tjudge'].includes(ph)) play('land'); else if (['scue', 'lshow'].includes(ph)) return; else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (!['over', 'champion'].includes(ph)) play('swish');
 }
 function countUp() {
   const e = $('[data-count]', app); if (!e || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -95,7 +97,7 @@ function fuse() {
   const f = $('[data-fuse]', app), v = U.mode === 'local' ? L && L.s : U.v; if (!f || !v || !v.span) return; const ms = end - performance.now(); f.style.width = Math.max(0, Math.min(1, ms / v.span)) * 100 + '%'; f.parentNode.classList.toggle('end', ms < 6000);
   const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && v.phase !== 'showdown') { play('tick'); if (s <= 3) buzz(8); } beat = s;
   if (ms < 500 && ms > -650 && U.mode !== 'tv') { // time is up: what you had chosen still counts. A token in Color Clues is different: only its button places it
-    const say = v.phase === 'link' && $('#say', app), b = say && say.value.trim() ? 'form' : U.d.bv ? 'sendvotes' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (!b || !(b === 'lockn' || ms < 150) || !K_pend(v).includes(me)) return;
+    const say = (v.phase === 'link' && $('#say', app)) || $('[data-auto]', app), b = say && say.value.trim() ? 'form' : U.d.bv ? 'sendvotes' : U.d.full ? 'handin' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (!b || !(b === 'lockn' || ms < 150) || !K_pend(v).includes(me)) return;
     if (b === 'form') say.form.requestSubmit(); else if ($(`[data-a=${b}]`, app)) { A[b](); render(); }
   }
 }
@@ -107,7 +109,7 @@ function hueSync(v) {
 }
 // Your own points: a small sound whenever they go up in the middle of a round.
 const SCORE = { id: null, n: 0 };
-function feelSync(v) { const me = v && v.me && v.players.find(p => p.id === v.me), n = me ? me.score : 0; if (me && SCORE.id === v.me && n > SCORE.n && ['draw', 'race', 'raced', 'reveal', 'cshow', 'wshow'].includes(v.phase)) setTimeout(() => { play('point'); buzz(8); }, v.phase === 'draw' ? 260 : 700); SCORE.id = me ? v.me : null; SCORE.n = n; }
+function feelSync(v) { const me = v && v.me && v.players.find(p => p.id === v.me), n = me ? me.score : 0; if (me && SCORE.id === v.me && n > SCORE.n && ['draw', 'race', 'raced', 'reveal', 'cshow', 'wshow', 'pshow', 'tshow', 'lshow', 'sres'].includes(v.phase)) setTimeout(() => { play('point'); buzz(8); }, v.phase === 'draw' ? 260 : 700); SCORE.id = me ? v.me : null; SCORE.n = n; }
 // The dots of the brush sizes show the real size on this screen, so they need to know how wide the board is.
 function fitBoard(v) { const b = $('.board', app), w = b ? b.offsetWidth : 0; if (b && INK.r && !window.STAGE) plainBoard.end(); // the simple look paints its board again when the frame around it is new
   if (b && Math.abs(w - INK.px) > 3) { INK.px = w; if (INK.mine) { last = ''; render(); } } if (v && v.phase === 'rshow') { const m = $('.main', app), n = v.n + '.' + v.R.links.length; if (m && m.dataset.n !== n) { m.dataset.n = n; const go = () => m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); go(); setTimeout(go, 350); } } }
