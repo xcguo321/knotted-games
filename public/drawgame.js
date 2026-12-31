@@ -19,10 +19,14 @@
   const han = c => c >= '一' && c <= '龥', letter = c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
   // Lower case, no accents, no punctuation, simplified characters.
   const tidy = s => [...String(s).toLowerCase().normalize('NFKD')].filter(c => { const n = c.codePointAt(0); return n < 768 || n > 879; }).map(c => han(c) ? SIMP[c] || c : letter(c) ? c : ' ').join('').trim();
-  const one = w => w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 4 && /(s|x|ch|sh)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+  const one = w => w.length > 4 && /ies?$/.test(w) ? w.replace(/ies?$/, 'y') : w.length > 3 && /(s|x|z|ch|sh)es?$/.test(w) ? w.replace(/es?$/, '') : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w; // horse and horses, box and boxes, cookie and cookies
   const parts = s => s.split(' ').filter(Boolean).map(w => one(one(w)));
   const plain = x => parts(tidy(x)).join(''), joined = x => tidy(x).split(' ').join(''), OTHERS = new Set(W.list.flatMap(w => w.en.map(plain).concat(w.zh.map(joined))));
-  const FILL = new Set(parts('a an the is it its i am think this that maybe my some big small little one of he she they are you drawing picture'));
+  const FILL = new Set(parts('a an the is it its i am think this that maybe my some big small little one of he she they are you drawing picture')), SMALL = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'at', 'to']);
+  // One or many of the same thing: horse and horses, box and boxes, puppy and puppies.
+  const same = (a, b) => a === b || [[a, b], [b, a]].some(([x, y]) => x + 's' === y || x + 'es' === y || (x.endsWith('y') && x.slice(0, -1) + 'ies' === y)), words = x => tidy(x).split(' ').filter(Boolean), row = (a, b) => a.length === b.length && a.every((w, i) => same(w, b[i]));
+  // The words that matter, in their short form, so "walk a dog" is the same as "walking the dog".
+  const stem = w => { const x = w.length > 4 && w.endsWith('ing') ? w.slice(0, -3) : w.replace(/e$/, ''), n = x.length; return n > 2 && x[n - 1] === x[n - 2] ? x.slice(0, -1) : x; }, stems = l => l.filter(w => !SMALL.has(w)).map(stem), soft = x => x.length > 4 ? x.replace(/s$/, '') : x;
   function far(a, b) { // how many letters are different. Two swapped neighbors count as one
     const d = [...Array(a.length + 1)].map((_, i) => [i]); for (let j = 0; j <= b.length; j++) d[0][j] = j;
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { const c = a[i - 1] === b[j - 1] ? 0 : 1; d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
@@ -33,20 +37,23 @@
     const n = b.length; if (n < 4 || Math.abs(a.length - n) > 2) return false; const d = far(a, b); return d <= (n > 7 ? 2 : 1) && (n > 4 || a.length !== n || sorted(a) === sorted(b));
   }
   function match(word, text) { // 2 right, 1 very close, 0 no. The right answers are always checked first
-    const g = tidy(text), near = word.near || []; if (!g) return 0;
+    const g = tidy(text), raw = joined(text), near = word.near || []; if (!g) return 0;
     if ([...g].some(han)) {
       const all = g.split(' ').join(''), z = all.replace(/^(这是|是)?(一[个只条张把辆座棵朵头匹件台部架艘杯碗块片本双根颗位家])?/, '') || all, right = word.zh.map(joined);
       if (right.includes(z) || right.includes(all)) return 2; if (near.some(n => joined(n) === z)) return 1;
       if (OTHERS.has(z)) return 0; const long = z.length > 1; // an answer inside a longer guess is close too, and that way it stays private
       return right.some(a => z.includes(a) || (long && a.length > 1 && (a.includes(z) || (a.length > 2 && a.length === z.length && far(a, z) === 1)))) || word.en.some(e => plain(e).length > 2 && all.includes(plain(e))) ? 1 : 0;
     }
-    const mine = parts(g), all = mine.join(''), is = x => { const a = parts(tidy(x)), n = mine.length - a.length; return all === a.join('') || (n > 0 && mine.slice(n).join(' ') === a.join(' ') && mine.slice(0, n).every(w => FILL.has(w))); };
-    if (word.en.some(is) || word.zh.some(x => joined(x) === all)) return 2; if (near.some(is) || word.en.some(e => { const a = parts(tidy(e)); return a.length > 1 && all.length > 3 && a.includes(all); })) return 1; if (OTHERS.has(all)) return 0; // another word is a normal guess, even when it is spelled almost the same
-    const inside = e => { const a = plain(e); return (' ' + mine.join(' ') + ' ').includes(' ' + parts(tidy(e)).join(' ') + ' ') || (a.length > 3 && all.includes(a)); }; return word.en.some(e => slip(all, plain(e)) || inside(e)) ? 1 : 0; // an answer inside a longer guess stays private too
+    const said = words(text), mine = parts(g), tail = said.slice(Math.max(0, mine.findIndex(w => !FILL.has(w)))).join(' '), bare = joined(tail), all = mine.join(''), core = stems(mine).join(' '), bits = stems(parts(tail)); // tail: without "is it a" in front
+    const is = x => { const a = words(x), n = said.length - a.length; return same(raw, joined(x)) || row(said, a) || (a.length > 1 && stems(parts(tidy(x))).join(' ') === core) || (n > 0 && row(said.slice(n), a) && mine.slice(0, n).every(w => FILL.has(w))); };
+    const part = e => { const a = parts(tidy(e)), l = stems(a); return a.length > 1 && bare.length > 3 && bits.length > 0 && bits.every(w => l.includes(w)); }; // only some of the words, or all of them in another order
+    if (word.en.some(is) || word.zh.some(x => joined(x) === all)) return 2; if (near.some(is) || word.en.some(part)) return 1; const o = parts(tail).join(''); if (OTHERS.has(o) && !word.en.some(e => plain(e) === o)) return 0; // another word is a normal guess, even when it is spelled almost the same
+    const inside = e => (' ' + mine.join(' ') + ' ').includes(' ' + parts(tidy(e)).join(' ') + ' ') || (joined(e).length > 3 && raw.includes(joined(e))), cut = e => { const a = joined(e); return (bare.length > 4 && a.startsWith(bare) && bare.length >= a.length * .65) || (bits.length === 1 && bits[0].length > 2 && bits[0] === stem(plain(e))); };
+    return word.en.some(e => slip(bare, joined(e)) || slip(soft(bare), soft(joined(e))) || inside(e) || cut(e)) ? 1 : 0; // an answer inside a longer guess, or the beginning of the answer, stays private too
   }
 
   // Does this text give the answer away to someone who reads it? Then nobody else gets to see it, even when it is just a wrong guess.
-  const tells = (word, text) => { const a = joined(text), b = plain(text); return word.zh.some(z => a.includes(joined(z))) || word.en.some(e => joined(e).length > 2 && (a.includes(joined(e)) || b.includes(plain(e)))); };
+  const tells = (word, text) => { const a = joined(text); return word.zh.some(z => a.includes(joined(z))) || word.en.some(e => { const x = joined(e), r = x.replace(/e?s$/, ''); return x.length > 2 && a.includes(r.length > 3 ? r : x); }); };
 
   // ---------- rounds ----------
   const go = (s, phase, now, ms) => { s.phase = phase; s.span = ms || 0; s.dl = ms ? now + ms : 0; }, key = s => s.games + '.' + s.n;
