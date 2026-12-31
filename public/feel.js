@@ -5,18 +5,18 @@ Object.assign(T, {
   r_draw: [['One player picks a word and draws it.', 'Everyone else types guesses, in English or Chinese. Spelling has to be right.', 'The sooner you have it, the more you get. The artist gets points for everyone who has it.', 'Easy words count 1×, medium 1.5×, hard 2×. Everyone draws the same mix.'], ['一人选词，然后画出来。', '其他人打字猜，中文英文都可以。', '越早猜对分越高。每有一人猜对，画的人也得分。', '简单的词 ×1，中等 ×1.5，困难 ×2。每个人画的难度组合都一样。']],
   r_draw_pass: [['Pass the phone to the artist, who picks a word and draws it.', 'Everyone else shouts out guesses.', 'Whoever gets it first and the artist both get points. Harder words are worth more.'], ['把手机交给画的人，选词后开始画。', '其他人直接喊出答案。', '最先猜对的人和画的人都得分，词越难分越高。']]
 });
-const COL = ['#E8702A', '#EDE6DA', '#4FA94F', '#7A79B4', '#EE8FA9', '#A8683A', '#8FA0AF', '#F2BE33', '#F2B6C4', '#3E8AC2'];
+const COL = ['#E8702A', '#EDE6DA', '#4FA94F', '#7A79B4', '#EE8FA9', '#A8683A', '#8FA0AF', '#F2BE33', '#F2B6C4', '#3E8AC2', '#A25BB5', '#2E9E8F', '#D2483C'];
 const pic = (i, r = 2.6, c = '') => `<i class="pic p${i} ${c}" style="--r:${r}rem"></i>`;
 const ICON = {
   menu: '<path d="M4 8h16M4 16h16"/>', snd: '<path d="M4 9v6h4l5 4V5L8 9ZM17 9q2 3 0 6M20 6q4 6 0 12"/>', mute: '<path d="M4 9v6h4l5 4V5L8 9ZM17 9l5 6M22 9l-5 6"/>', plus: '<path d="M12 4v16M4 12h16"/>',
   draw: '<path d="M4 20l1-5L16 4q2-1 3 1t1 3L9 19ZM13.500 6.500l4 4"/>', bet: '<path d="M8 3v18M8 3 4 8M8 3l4 5M17 21V3M17 21l-4-5M17 21l4-5"/>', closest: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.500"/>',
-  survey: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="3"/><circle cx="17" cy="17" r="3"/>', untangle: '<path d="M2 15c5 0 4-9 9-9s5 12 0 12-3-9 2-9 5 7 9 5"/>', math: '<path d="M4 7h7M7.500 3.500v7M14 7h6M4.500 15l5 5M9.500 15l-5 5M14 17.500h6"/>',
+  untangle: '<path d="M2 15c5 0 4-9 9-9s5 12 0 12-3-9 2-9 5 7 9 5"/>', math: '<path d="M4 7h7M7.500 3.500v7M14 7h6M4.500 15l5 5M9.500 15l-5 5M14 17.500h6"/>',
   undo: '<path d="M8 5 3 10l5 5M3 10h11q7 0 7 6v3"/>', clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', send: '<path d="M12 20V5M5 12l7-7 7 7"/>', share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"/>', del: '<path d="M8 5h13v14H8l-6-7ZM12 9.500l5 5M17 9.500l-5 5"/>',
   up: '<path d="M12 20V5M5 12l7-7 7 7"/>', up2: '<path d="M5 12l7-7 7 7M5 19l7-7 7 7"/>', dn: '<path d="M12 4v15M5 12l7 7 7-7"/>', dn2: '<path d="M5 5l7 7 7-7M5 12l7 7 7-7"/>', eq: '<path d="M5 9h14M5 15h14"/>'
 };
 const ico = (k, r = 1.5) => `<svg viewBox="0 0 24 24" style="width:${r}rem;height:${r}rem" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 { // plain emoji until the stage has taken its photographs
-  const s = document.createElement('style'); s.textContent = ['🦊', '🐼', '🐸', '🐱', '🐷', '🦉', '🦝', '🦆', '🐰', '🐧'].map((e, i) => `.p${i}::before,.flat [data-av="${i}"]::before{content:"${e}"}`).join(''); document.head.append(s);
+  const s = document.createElement('style'); s.textContent = ['🦊', '🐼', '🐸', '🐱', '🐷', '🦉', '🦝', '🦆', '🐰', '🐧', '🐙', '🦖', '🐞'].map((e, i) => `.p${i}::before,.flat [data-av="${i}"]::before{content:"${e}"}`).join(''); document.head.append(s);
 }
 
 const cnum = (n, k) => k === 'y' ? String(n) : Number(n).toLocaleString('en-US');
