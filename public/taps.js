@@ -1,64 +1,90 @@
 // ---------- sheets ----------
-let back; const openSheet = h => { back = document.activeElement; sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${h}</div>`; sheet.hidden = false; const i = $('input:not([type=hidden])', sheet) || $('button', sheet); if (i) i.focus({ preventScroll: true }); };
-const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; if (back && back.isConnected) back.focus({ preventScroll: true }); };
-const curView = () => U.mode === 'local' ? K.view(L.s, null, now()) : U.v;
-function menu() {
-  const v = curView(), play_ = v && !['lobby', 'over'].includes(v.phase);
-  openSheet(`<h2 class="disp">${t('menu')}</h2>${v.code ? `<div class="code qr"><b class="disp">${v.code}</b>${qr(v.code)}</div>${btn('invite', t('invite'), 'alt')}` : ''}<div class="opt">${seg()}<button class="chip" data-a="mute">${t('sound')}: ${t(U.mute ? 'offs' : 'on')}</button></div>${play_ ? `<ol style="margin:0;padding-left:1.3rem">${T[v.pass && v.set.game === 'untangle' ? 'r_untangle_pass' : 'r_' + v.set.game][li()].map(x => `<li>${x}</li>`).join('')}</ol>` : ''}
-    ${play_ && boss(v) ? btn('end', t('endgame'), 'alt') : ''}${btn('leave', t('leave'), 'alt')}${btn('close', t('close'))}`);
-}
-const avGrid = (cur, taken) => `<div class="avs">${FACE.map((_, i) => `<button data-a="pickav" data-v="${i}" class="${i === cur ? 'on' : ''}" ${taken.includes(i) && i !== cur ? 'disabled' : ''} aria-label="${t('animal')} ${i + 1}">${av(i, 3)}</button>`).join('')}</div>`;
+let back = null; const curView = () => U.mode === 'local' ? K.view(L.s, null, now()) : U.v;
+const rules = v => `<ol>${T['r_' + v.set.game + (v.set.game === 'untangle' && sharing(v) || v.set.game === 'draw' && sharing(v) ? '_pass' : '')][li()].map(x => `<li>${x}</li>`).join('')}</ol>`;
+const field = (label, input) => `<label><span class="sr">${label}</span>${input}</label>`;
+const SHEETS = {
+  menu: () => { const v = curView(), on = v && !['lobby', 'over'].includes(v.phase); return `${v.code ? `<div class="code"><b>${v.code}</b></div>${btn('invite', t('invite'))}` : ''}${on ? `<h2>${t('g_' + v.set.game)}</h2>${rules(v)}` : ''}<div class="opt"><span>${t('sound')}</span>${seg('mute', [false, true], U.mute, x => t(x ? 'offs' : 'on'))}</div><div class="opt"><span>${li() ? '语言' : 'Language'}</span>${seg('lang', ['en', 'zh'], U.lang, x => x === 'en' ? 'English' : '中文')}</div>${on && boss(v) ? btn('end', t('endgame'), 'alt') : ''}${btn('leave', t('leave'), 'alt')}${txt('close', t('close'))}`; },
+  setup: () => { const v = curView(), g = v.set.game, s = v.set; return `<h2>${t('g_' + g)}</h2>${rules(v)}<div class="opt"><span>${t(g === 'untangle' ? 'cases' : 'rounds')}</span>${seg('set', K.GAMES[g].rounds, s.rounds, x => x, 'data-k="rounds"')}</div><div class="opt"><span>${t('timer')}</span>${seg('set', K.timers(g), s.timer, x => x ? t('sec', { n: x }) : t('off'), 'data-k="timer"')}</div>${['bet', 'closest'].includes(g) ? `<div class="opt"><span>${t('topic')}</span><div class="seg"><button data-a="topic">${s.topic === 'all' ? t('all') : tr(C.topics[s.topic])}</button></div></div>` : ''}<div class="opt"><span>${t('teams')}</span>${seg('set', [false, true], s.teams, x => t(x ? 'two' : 'solo_'), 'data-k="teams"')}</div>${btn('close', t('done'))}`; },
+  code: () => `<div class="code"><b>${U.v.code}</b></div>${qr(U.v.code)}<p class="lead">${t('scan', { u: esc(location.host) })}</p>${btn('invite', t('invite'))}${txt('close', t('close'))}`,
+  more: () => { const g = mem.get('kg_game'); return `${g && g.s && now() - g.at < 2e7 ? btn('cont', t('cont')) : ''}${btn('one', t('one'), 'alt')}${btn('bots', t('bots'), 'alt')}${btn('tv', t('tvb'), 'alt')}<p class="lead" style="font-size:.95rem">${t('old')}</p>${txt('close', t('close'))}`; },
+  topic: () => { const c = curView().set.topic; return `<h2>${t('topic')}</h2><div class="wrap">${['all', ...Object.keys(C.topics)].map(k => `<button class="${k === c ? 'on' : ''}" data-a="settopic" data-v="${k}">${k === 'all' ? t('all') : tr(C.topics[k])}</button>`).join('')}</div>${txt('close', t('close'))}`; },
+  tonight: () => `<h2>${t('tonight')}</h2><table><tr><th></th><th>${t('points')}</th><th>${t('wins')}</th></tr>${curView().players.slice().sort((a, b) => b.night - a.night).map(p => `<tr><td>${esc(p.name)}</td><td>${p.night}</td><td>${p.wins}</td></tr>`).join('')}</table>${btn('close', t('done'))}`,
+  add: () => btn('addp', t('addp')) + btn('addb', t('addb'), 'alt') + txt('close', t('close')),
+  some: () => { const v = curView(); return `<h2>${t('whogot')}</h2>${faces(v.players.filter(p => p.id !== v.R.artist), 'got')}${txt('close', t('close'))}`; }
+};
+function openSheet(name, html) { if (sheet.hidden) back = document.activeElement; U.sheet = html ? '' : name; sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html || SHEETS[name]()}</div>`; sheet.hidden = false; play('swish'); const i = $('input:not([type=hidden])', sheet); if (i && !i.value) i.focus({ preventScroll: true }); }
+function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; sheet.innerHTML = ''; U.sheet = ''; if (back && back.isConnected) back.focus({ preventScroll: true }); }
+function freshSheet() { if (sheet.hidden || !U.sheet) return; if (!curView() && U.sheet !== 'more') return closeSheet(); const d = document.createElement('div'); d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${SHEETS[U.sheet]()}</div>`; morph(sheet.firstChild, d.firstChild); }
+const avGrid = (cur, taken) => `<div class="avs">${COL.map((_, i) => `<button data-a="pickav" data-v="${i}" class="${i === cur ? 'on' : ''}" ${taken.includes(i) && i !== cur ? 'disabled' : ''} aria-label="${t('animal')} ${i + 1}">${pic(i, 3.3)}</button>`).join('')}</div>`;
 function edit(id) {
-  const v = curView(), p = pl(v, id), b = boss(v); if (!b && id !== v.me) return; U.ed = { id, av: p.av, team: p.team };
-  openSheet(`<label>${t('name')}<input id="nm" maxlength="14" value="${esc(p.name)}" autocomplete="off"></label>${avGrid(p.av, v.players.map(x => x.av))}${v.set.teams ? `<div class="opt"><span>${t('team')}</span>${[0, 1].map(i => `<button class="chip ${p.team === i ? 'on' : ''}" data-a="edteam" data-v="${i}">${t(i ? 'blue' : 'red')}</button>`).join('')}</div>` : ''}${btn('edsave', t('done'))}${b && v.players.length > 1 && id !== v.lead ? btn('kick', t('remove'), 'alt', `data-v="${id}"`) : ''}`);
+  const v = curView(), p = pl(v, id), b = boss(v); if (window.STAGE) STAGE.poke(id, Math.random() < .5 ? 1 : -1); if (!b && id !== v.me) return play('join', p.av); U.ed = { id, av: p.av, team: p.team };
+  openSheet('', `${field(t('name'), `<input id="nm" maxlength="14" value="${esc(p.name)}" autocomplete="off">`)}${avGrid(p.av, v.players.map(x => x.av))}${v.set.teams ? `<div class="opt"><span>${t('team')}</span>${seg('edteam', [0, 1], p.team, i => t(i ? 'blue' : 'red'))}</div>` : ''}${btn('edsave', t('done'))}${b && v.players.length > 1 && id !== v.lead ? txt('kick', t('remove'), `data-v="${id}"`) : ''}`);
 }
 function enter(kind, code) {
-  const n = mem.get('kg_me') || {}; U.ed = { kind, av: n.av == null ? Math.floor(Math.random() * 10) : n.av };
-  openSheet(`<h2 class="disp">${kind === 'join' && code ? t('joinroom', { c: esc(code) }) : t(kind === 'host' ? 'host' : 'joinb')}</h2>${kind === 'join' && code ? `<input id="cd" type="hidden" value="${esc(code)}">` : kind === 'join' ? `<label>${t('codew')}<input id="cd" maxlength="4" value="" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:1.8rem"></label>` : ''}<label>${t('yourname')}<input id="nm" maxlength="14" value="${esc(n.name || '')}" autocomplete="off"></label>${avGrid(U.ed.av, [])}${btn('enter', t(kind === 'host' ? 'host' : 'joinb'))}<button class="quiet" data-a="close">${t('close')}</button>`);
+  const n = mem.get('kg_me') || {}; U.ed = { kind, av: n.av || 0 };
+  openSheet('', `<h2>${kind === 'join' && code ? t('joinroom', { c: esc(code) }) : t(kind === 'host' ? 'host' : 'joinb')}</h2>${kind === 'join' && code ? `<input id="cd" type="hidden" value="${esc(code)}">` : kind === 'join' ? field(t('codew'), `<input id="cd" class="cd" maxlength="4" placeholder="${t('codew')}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">`) : ''}${field(t('yourname'), `<input id="nm" maxlength="14" placeholder="${t('yourname')}" value="${esc(n.name || '')}" autocomplete="off">`)}${avGrid(U.ed.av, [])}${btn('enter', t(kind === 'host' ? 'host' : 'joinb'))}`);
 }
 
 // ---------- taps ----------
+const flip = e => { e.parentNode.querySelectorAll('.on').forEach(x => x.classList.remove('on')); e.classList.add('on'); };
 const A = {
-  lang: v => { U.lang = v; mem.set('kg_lang', v); last = ''; if (!sheet.hidden) menu(); if (U.mode === 'net' && NET.ws) send({ t: 'edit' }); },
-  mute: () => { U.mute = !U.mute; mem.set('kg_mute', U.mute); last = ''; if (!sheet.hidden) menu(); play('tap'); },
-  one: () => openLocal(false), bots: () => openLocal(true),
-  cont: () => { const g = mem.get('kg_game'); L = { s: g.s }; if (L.s.dl) L.s.dl = now() + L.s.span; if (L.s.R) L.s.R.bt = {}; U.mode = 'local'; },
+  lang: v => { U.lang = v.includes('zh') ? 'zh' : 'en'; mem.set('kg_lang', U.lang); }, mute: () => { U.mute = !U.mute; mem.set('kg_mute', U.mute); play('tap'); },
+  hero: () => { const m = mem.get('kg_me') || {}; m.av = ((m.av || 0) + 1) % 10; mem.set('kg_me', m); play('join', m.av); }, more: () => openSheet('more'), one: () => { closeSheet(); openLocal(false); }, bots: () => { closeSheet(); openLocal(true); },
+  cont: () => { closeSheet(); const g = mem.get('kg_game'); L = { s: g.s }; if (L.s.dl) L.s.dl = now() + L.s.span; if (L.s.R) L.s.R.bt = {}; U.mode = 'local'; },
   host: () => enter('host'), join: () => enter('join'), tv: () => { toast(t('waking')); connect({ t: 'host', tv: true }); }, rejoin: () => { const r = mem.get('kg_room'); toast(t('waking')); connect({ t: 'back', code: r.code, key: r.key }); },
-  enter: () => { const name = $('#nm', sheet).value.trim(), k = U.ed.kind, code = k === 'join' ? $('#cd', sheet).value.trim().toUpperCase() : ''; if (k === 'join' && code.length !== 4) return toast(t('e_code')); if (!name) return toast(t('e_name')); mem.set('kg_me', { name, av: U.ed.av }); toast(t('waking')); connect({ t: k, code, name, av: U.ed.av }); },
-  menu, close: closeSheet, leave: () => { if (U.mode === 'net' || U.mode === 'tv') mem.set('kg_room', null); if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"leave"}'); quit(); }, end: () => { closeSheet(); U.who = null; send({ t: 'end' }); },
-  edit, add: () => U.mode === 'local' ? openSheet(btn('addp', t('addp')) + btn('addb', t('addb'), 'alt') + `<button class="quiet" data-a="close">${t('close')}</button>`) : send({ t: 'bot' }),
-  addp: () => { const r = K.join(L.s, { id: 'h' + now(), name: t('player', { n: people().length + 1 }) }); closeSheet(); render(); if (r.p) edit(r.p.id); }, addb: () => { closeSheet(); send({ t: 'bot' }); },
-  pickav: (v, e) => { U.ed.av = +v; sheet.querySelectorAll('.avs .on').forEach(x => x.classList.remove('on')); e.classList.add('on'); }, edteam: (v, e) => { U.ed.team = +v; e.parentNode.querySelectorAll('.on').forEach(x => x.classList.remove('on')); e.classList.add('on'); },
+  enter: () => { const name = $('#nm', sheet).value.trim(), k = U.ed.kind, code = k === 'join' ? $('#cd', sheet).value.trim().toUpperCase() : ''; if (k === 'join' && code.length !== 4) return toast(t('e_code')); if (!name) { $('#nm', sheet).focus(); return toast(t('e_name')); } mem.set('kg_me', { name, av: U.ed.av }); toast(t('waking')); connect({ t: k, code, name, av: U.ed.av }); },
+  menu: () => openSheet('menu'), setup: () => openSheet('setup'), code: () => openSheet('code'), tonight: () => openSheet('tonight'), close: closeSheet, leave: () => { if (U.mode === 'net' || U.mode === 'tv') mem.set('kg_room', null); if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"leave"}'); quit(); }, end: () => { closeSheet(); U.who = null; send({ t: 'end' }); },
+  edit, add: () => U.mode === 'local' ? openSheet('add') : send({ t: 'bot' }), addb: () => { closeSheet(); send({ t: 'bot' }); play('join', 3); },
+  addp: () => { const r = K.join(L.s, { id: 'h' + now(), name: t('player', { n: people().length + 1 }) }); closeSheet(); render(); if (r.p) edit(r.p.id); },
+  pickav: (v, e) => { U.ed.av = +v; flip(e); play('join', +v); }, edteam: (v, e) => { U.ed.team = +v; flip(e); },
   edsave: () => { const name = $('#nm', sheet).value, id = U.ed.id; closeSheet(); send({ t: 'edit', who: id, name, av: U.ed.av, team: U.ed.team }); if (L) mem.set('kg_names', people().map(p => p.name)); }, kick: v => { closeSheet(); if (L && L.s.lead === v) return; send({ t: 'kick', who: v }); },
-  set: (v, e) => send({ t: 'set', k: e.dataset.k, v: JSON.parse(v) }), topic: () => { const c = curView().set.topic; openSheet(`<h2 class="disp">${t('topic')}</h2><div class="opt">${['all', ...Object.keys(C.topics)].map(k => `<button class="chip ${k === c ? 'on' : ''}" data-a="settopic" data-v="${k}">${k === 'all' ? t('all') : tr(C.topics[k])}</button>`).join('')}</div>${btn('close', t('close'), 'alt')}`); }, settopic: v => { closeSheet(); send({ t: 'set', k: 'topic', v }); },
-  start: () => { U.d = {}; U.who = null; play('win'); send({ t: 'start' }); }, lobby: () => send({ t: 'lobby' }), next: () => { U.d = {}; U.who = null; send({ t: 'next' }); }, iam: v => { U.d = {}; U.who = v; },
-  key: (v, e) => { let s = U.d.n || ''; s = v === '⌫' ? s.slice(0, -1) : s + v; s = s.replace(/^0+(?=[0-9])/, ''); if (s.length <= +e.dataset.m) U.d.n = s; },
+  set: (v, e) => send({ t: 'set', k: e.dataset.k, v: JSON.parse(v) }), topic: () => openSheet('topic'), settopic: v => { send({ t: 'set', k: 'topic', v }); openSheet('setup'); },
+  start: () => { U.d = {}; U.who = null; send({ t: 'start' }); }, lobby: () => send({ t: 'lobby' }), next: () => { U.d = {}; U.who = null; send({ t: 'next' }); }, iam: v => { U.d = {}; U.who = v; },
+  key: (v, e) => { let s = U.d.n || ''; s = v === '⌫' ? s.slice(0, -1) : s + v; s = s.replace(/^0+(?=[0-9])/, ''); if (s.length <= +e.dataset.m) U.d.n = s; play('key', v === '⌫' ? 0 : +v || 0); },
   nudge: v => setP((U.d.p == null ? 50 : U.d.p) + +v),
-  lockn: () => { const v = U.mode === 'local' ? K.view(L.s, U.actor, now()) : U.v; const pc = v.R.card && v.R.card.k === 'p'; if (!pc && !U.d.n) return; mine({ t: 'guess', v: pc ? (U.d.p == null ? 50 : U.d.p) : +U.d.n }); },
+  lockn: () => { const v = U.mode === 'local' ? K.view(L.s, U.actor, now()) : U.v, pc = v.R.card && v.R.card.k === 'p'; if (!pc && !U.d.n) return; mine({ t: 'guess', v: pc ? (U.d.p == null ? 50 : U.d.p) : +U.d.n }); },
   bet: v => mine({ t: 'bet', v: +v }), tb: (v, e) => { U.d.tb = Object.assign({}, U.d.tb, { [e.dataset.w]: +v }); }, tblock: () => { const d = U.d.tb; U.d = {}; play('lock'); Object.keys(d).forEach(i => K.act(L.s, i, { t: 'bet', v: d[i] }, now())); saveLocal(); },
   pk: v => { const a = (U.d.pk || []).slice(), i = a.indexOf(+v); if (i >= 0) a.splice(i, 1); else { if (a.length === 3) a.shift(); a.push(+v); } U.d.pk = a; }, lockpk: () => mine({ t: 'pick', v: U.d.pk }),
   hunch: v => mine({ t: 'hunch', who: v || null }), ans: v => mine({ t: 'ans', v: +v }), anspt: v => mine({ t: 'ans', v }), yarn: v => send({ t: 'yarn', who: v }, U.mode === 'local' ? U.actor : null), vote: v => mine({ t: 'vote', who: v || null }), accuse: v => { play('lock'); send({ t: 'accuse', who: v || null }); },
+  word: v => mine({ t: 'word', v: +v }), color: v => { INK.c = +v; play('key', +v); }, undo: () => { if (!INK.mine || !INK.ops.length) return; INK.ops.push(['u']); easel().undo(); play('swish'); }, clear: () => { if (!INK.mine || !INK.ops.length) return; INK.ops.push(['x']); easel().clear(); play('fall'); }, some: () => openSheet('some'), got: v => { closeSheet(); send({ t: 'got', who: v }); },
   invite: async () => {
     const c = U.v.code, url = joinURL(c), text = t('invtext', { c });
     if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Knotted Games 结绳派对', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); toast(t('copied')); } catch (e) { openSheet(`<h2 class="disp">${t('invite')}</h2><input id="lk" readonly value="${esc(url)}">${btn('close', t('close'))}`); $('#lk', sheet).select(); }
+    try { await navigator.clipboard.writeText(url); toast(t('copied')); } catch (e) { openSheet('', `<h2>${t('invite')}</h2><input id="lk" readonly value="${esc(url)}">${btn('close', t('close'))}`); $('#lk', sheet).select(); }
   },
   react: v => { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify({ t: 'react', e: +v })); }
 };
+let pulled = false; const OWN = ['mute', 'hero', 'key', 'lockn', 'bet', 'pickav', 'color', 'undo', 'clear', 'word', 'edit', 'menu', 'setup', 'code', 'more', 'host', 'join', 'add', 'some', 'topic', 'tonight', 'ans', 'hunch', 'vote', 'accuse', 'start']; // these make their own sound
 document.addEventListener('click', e => {
-  if (e.target === sheet) return closeSheet(); const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
-  if (!['lockn', 'bet', 'start', 'mute'].includes(b.dataset.a)) play('tap'); A[b.dataset.a](b.dataset.v, b); render();
+  if (pulled) { pulled = false; return; } if (e.target === sheet) return closeSheet(); const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  if (!OWN.includes(b.dataset.a)) play('tap'); buzz(6); A[b.dataset.a](b.dataset.v, b); render(); freshSheet();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !sheet.hidden) return closeSheet(); if (!sheet.hidden) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const b = $('[data-a=enter],[data-a=edsave]', sheet); if (b) b.click(); } return; }
-  if ($('[data-sl]', app) && /^Arrow/.test(e.key)) { e.preventDefault(); return setP((U.d.p == null ? 50 : U.d.p) + (/Right|Up/.test(e.key) ? 1 : -1)); }
-  const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? '⌫' : null, b = k && $(`.pad [data-v="${k}"]`, app); if (b) { e.preventDefault(); b.click(); } else if (e.key === 'Enter' && e.target === document.body) { const f = $('.foot .btn:not([disabled])', app); if (f) f.click(); }
+  if (e.target.tagName === 'INPUT') return; if ($('[data-sl]', app) && /^Arrow/.test(e.key)) { e.preventDefault(); return setP((U.d.p == null ? 50 : U.d.p) + (/Right|Up/.test(e.key) ? 1 : -1)); }
+  const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? '⌫' : null, b = k && $(`.keys [data-v="${k}"]`, app); if (b) { e.preventDefault(); b.click(); } else if (e.key === 'Enter' && e.target === document.body) { const f = $('.foot .btn:not([disabled])', app); if (f) f.click(); }
 });
-// The percent rope is moved in place, so dragging stays smooth.
-function setP(n) { n = Math.max(0, Math.min(100, Math.round(n))); U.d.p = n; const s = $('[data-sl]', app); if (!s) return; $('[data-pn]', app).textContent = n; $('[data-hand]', app).style.left = 6 + n * .88 + '%'; s.setAttribute('aria-valuenow', n); }
-let drag = false; const at = e => { const r = $('[data-sl]', app).getBoundingClientRect(); setP(((e.clientX - r.left) / r.width * 100 - 6) / .88); };
-document.addEventListener('pointerdown', e => { if (e.target.closest('[data-sl]')) { drag = true; at(e); } });
-document.addEventListener('pointermove', e => { if (drag && $('[data-sl]', app)) at(e); }); for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, () => { drag = false; });
+
+// ---------- dragging ----------
+// The percent rope is moved in place, so it stays under your finger.
+function setP(n) { n = Math.max(0, Math.min(100, Math.round(n))); if (n !== U.d.p && n % 5 === 0) play('tick'); U.d.p = n; const s = $('[data-sl]', app); if (!s) return; $('[data-pn]', app).textContent = n; s.setAttribute('aria-valuenow', n); s.style.setProperty('--p', n); const v = U.mode === 'local' ? K.view(L.s, U.actor, now()) : U.v; $('[data-rope]', s).dataset.rope = JSON.stringify({ id: 'p', slide: 1, size: 104, marks: [{ id: v.me, av: pl(v, v.me).av, v: n / 100 }] }); if (window.STAGE) STAGE.sync(); }
+let drag = false, tug = null, swipe = null; const at = e => { const r = $('[data-sl]', app).getBoundingClientRect(); setP((e.clientX - r.left - 30) / (r.width - 60) * 100); };
+document.addEventListener('pointerdown', e => {
+  pulled = false; if (e.target.closest('[data-sl]')) { drag = true; at(e); } const o = e.target.closest('.one,.hero,.solo'), s = o && $('[data-toy]', o); if (s) tug = { id: s.dataset.toy, x: e.clientX, y: e.clientY, on: false }; if (e.target.closest('[data-swipe]')) swipe = e.clientX;
+});
+document.addEventListener('pointermove', e => { if (drag && $('[data-sl]', app)) at(e); if (tug && window.STAGE && (tug.on || Math.hypot(e.clientX - tug.x, e.clientY - tug.y) > 9)) { tug.on = pulled = true; STAGE.pull(tug.id, e.clientX, e.clientY); } });
+for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, e => {
+  drag = false; if (tug && tug.on) { STAGE.pull(tug.id); play('step'); } tug = null; const s = swipe; swipe = null;
+  if (s != null && Math.abs(e.clientX - s) > 45 && x === 'pointerup') { const v = curView(); if (!boss(v)) return; pulled = true; const i = ORDER.indexOf(v.set.game) + (e.clientX < s ? 1 : -1); send({ t: 'set', k: 'game', v: ORDER[(i + 6) % 6] }); play('swish'); }
+});
+
+// ---------- the window ----------
+const vv = window.visualViewport; let tall = 0, wide = 0;
+function fit() {
+  const s = document.documentElement, h = vv ? vv.height : innerHeight, y = vv ? vv.offsetTop : 0; if (innerWidth !== wide) { wide = innerWidth; tall = 0; } tall = Math.max(tall, h);
+  s.style.setProperty('--vh', h + 'px'); s.style.setProperty('--vy', y + 'px'); s.style.setProperty('--kb', Math.max(0, innerHeight - h - y) + 'px'); s.classList.toggle('kb', h < tall * .78); if (window.STAGE) STAGE.sync();
+}
+if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } addEventListener('resize', () => { fit(); clearTimeout(fit.t); fit.t = setTimeout(() => { last = ''; render(); }, 160); }); fit();
 let away = 0, lock = null;
 const stayOn = async () => { try { if (navigator.wakeLock && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch (e) { } };
 document.addEventListener('visibilitychange', () => {
@@ -66,16 +92,20 @@ document.addEventListener('visibilitychange', () => {
   if (NET.want && NET.want.t === 'back') { if (now() - away > 4000 || !NET.ws || NET.ws.readyState > 1) connect(NET.want); stayOn(); }
 });
 setInterval(() => { if (NET.ws && NET.ws.readyState === 1) NET.ws.send('{"t":"hi"}'); }, 60000);
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { last = ''; render(); }, 150); });
+setInterval(() => { if (U.mode === 'local' && L) { if (sheet.hidden && K.tick(L.s, now())) { saveLocal(); render(); } else if (L.s.R && L.s.R.plan) inkSync(K.view(L.s, U.actor, now())); } fuse(); }, 200);
+// The stage loads after the page. From then on it draws everything that hangs.
+addEventListener('stage', () => {
+  const S = window.STAGE, s = document.createElement('style'); s.textContent = S.pictures.map((u, i) => `.p${i}{background-image:url(${u})}`).join(''); document.head.append(s); document.documentElement.classList.add('lit'); document.documentElement.classList.remove('flat');
+  S.onknot = i => play('knot', i); S.onland = () => { play('land'); buzz(25); }; S.onwin = () => { play('win'); buzz([30, 60, 90]); }; if (INK.r) redraw(); render();
+});
+// No 3D on this phone, or it did not arrive: show the simple look instead.
+const plainLook = () => { if (!window.STAGE) document.documentElement.classList.add('flat'); };
+if (!document.createElement('canvas').getContext('webgl2')) plainLook(); else setTimeout(plainLook, 7000);
 
-setInterval(() => { if (U.mode === 'local' && L) { if (sheet.hidden && K.tick(L.s, now())) { saveLocal(); render(); } } fuse(); }, 200);
-
-function boot(d) {
-  if (d && d.s) { L = { s: d.s }; U.mode = 'local'; U.who = null; if (d.lang) U.lang = d.lang; }
-  render(); if (!ONLINE) return;
+if (!mem.get('kg_me')) mem.set('kg_me', { av: Math.floor(Math.random() * 10) }); // the animal on the title is yours
+render();
+if (ONLINE) {
   const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = () => { last = ''; render(); }; document.head.append(s);
   const c = new URLSearchParams(location.search).get('room'), r = mem.get('kg_room'); if (c) { history.replaceState(null, '', location.pathname); if (r && r.code === c.toUpperCase()) A.rejoin(); else enter('join', c.toUpperCase().slice(0, 4)); }
+  else { let on = false; try { on = r && sessionStorage.getItem('kg_in'); } catch (e) { } if (on) A.rejoin(); }
 }
-const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ s: L && L.s, lang: U.lang }));
-if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
