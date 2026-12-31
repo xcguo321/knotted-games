@@ -5,11 +5,11 @@ const ib = (a, icon, label, extra = '') => `<button class="ib" data-a="${a}" ${e
 const pl = (v, id) => v.players.find(x => x.id === id) || { av: 0, name: '' };
 const nm = (v, id) => esc(pl(v, id).name);
 const boss = v => U.mode !== 'net' || v.me === v.lead;
-const here = v => v.players.filter(p => p.bot || p.on);
+const here = v => v.players.filter(p => (p.bot || p.on) && !p.sit);
 const sharing = v => v.local && v.players.filter(p => !p.bot).length > 1;
 const spot = (p, more = '') => `<i class="spot" data-toy="${p.id}" data-av="${p.av}" ${more}></i>`;
-const step_ = v => v.set.game === 'race' ? t('firstto', { n: v.set.rounds }) : v.set.rounds > 98 ? t('handn', { n: v.n }) : v.set.game === 'gomoku' && v.set.rounds === 1 ? '' : t('of', { a: v.n, b: v.total || v.set.rounds });
-const bar = (v, mid = '') => `<header class="bar">${ib('menu', 'menu', t('menu'))}<div class="mid">${mid}</div><span class="step">${step_(v)}</span>${v.span ? `<div class="fuse ${['raced', 'showdown'].includes(v.phase) ? 'calm' : ''}" data-keep="${v.phase === 'raced' || v.phase === 'showdown' ? 'calm' : 'fuse'}"><i data-fuse></i></div>` : ''}</header>`;
+const step_ = v => v.phase === 'draw' ? '' : v.phase === 'standing' ? t('of', { a: v.tour.res.length, b: v.tour.ev.length }) : v.set.game === 'race' ? v.R && v.R.mode === 'sudden' ? t('left_', { n: v.R.alive.length }) : t('firstto', { n: v.set.rounds }) : v.set.rounds > 98 ? t('handn', { n: v.n }) : v.set.game === 'gomoku' && v.set.rounds === 1 ? '' : t('of', { a: v.n, b: v.total || v.set.rounds });
+const bar = (v, mid = '') => `<header class="bar">${ib('menu', 'menu', t('menu'))}${chatBtn()}<div class="mid">${mid}</div>${v.phase === 'draw' ? eyeBtn() : `<span class="step">${step_(v)}</span>`}${v.span ? `<div class="fuse ${['raced', 'showdown'].includes(v.phase) ? 'calm' : ''}" data-keep="${v.phase === 'raced' || v.phase === 'showdown' ? 'calm' : 'fuse'}"><i data-fuse></i></div>` : ''}</header>`;
 const page = (v, main, foot = '', cls = '', mid = '') => `<div class="col ${cls}">${bar(v, mid)}<div class="main">${main}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
 const duo = (a, b) => U.mode === 'tv' && b ? `<div class="duo"><div>${a}</div><div>${b}</div></div>` : a + b;
 const nextBtn = (v, k = 'next') => boss(v) ? btn('next', v.n >= (v.total || v.set.rounds) && k !== 'nextclue' ? t('results') : t(k)) : `<p class="note">${t('waiting')} ${nm(v, v.lead)}</p>`;
@@ -34,15 +34,16 @@ function hangs(rows, one, big) {
 }
 const inRows = (l, max) => l.length <= max ? [l] : [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))];
 const cast = v => hangs(inRows(v.players.concat(boss(v) && v.players.length < K.MAX ? [null] : []), U.mode === 'tv' ? 6 : document.documentElement.classList.contains('wide') ? 7 : 4), (p, on) => p ? `<button class="one ${p.on || p.bot ? '' : 'off'} ${v.set.teams ? 't' + p.team : ''}" data-a="edit" data-v="${p.id}">${spot(p, on)}<span>${esc(p.name)}</span></button>` : `<button class="one" data-a="add"><i class="spot plus">${ico('plus', 3.4)}</i><span>${t('add')}</span></button>`);
-const ORDER = ['draw', 'poker', 'hue', 'race', 'gomoku', 'mid', 'bet', 'closest', 'survey', 'untangle', 'math'];
+const ORDER = ['draw', 'relay', 'poker', 'hue', 'race', 'gomoku', 'mid', 'bet', 'closest', 'survey', 'untangle', 'math'];
 const picker = v => {
-  const g = v.set.game; return `<div class="pick" data-swipe>${boss(v) ? ib('step', 'left', t('prev_'), 'data-v="-1"') : '<span></span>'}<h2>${t('g_' + g)}</h2>${boss(v) ? ib('step', 'right', t('next_'), 'data-v="1"') : ''}<p>${t(g === 'math' && sharing(v) ? 'solo' : 'd_' + g)}</p>${boss(v) ? txt('games', ico('grid', 1.2) + t('allgames', { n: ORDER.length })) : ''}</div>`;
+  if (v.plan) return `<div class="pick"><span></span><h2>${t('tour_')}</h2><span></span><p>${v.plan.map(g => t('g_' + g)).join(li() ? '、' : ', ')}</p>${trail({ ev: v.plan })}${boss(v) ? txt('tour', ico('trophy', 1.3) + t('tourchange')) : ''}</div>`;
+  const g = v.set.game, mode = g === 'race' && v.set.mode !== 'classic' ? '_' + v.set.mode : ''; return `<div class="pick" data-swipe>${boss(v) ? ib('step', 'left', t('prev_'), 'data-v="-1"') : '<span></span>'}<h2>${t('g_' + g)}</h2>${boss(v) ? ib('step', 'right', t('next_'), 'data-v="1"') : ''}<p>${t(g === 'math' && sharing(v) ? 'solo' : 'd_' + g + mode)}</p>${boss(v) ? txt('games', ico('grid', 1.2) + t('allgames', { n: ORDER.length })) : ''}</div>`;
 };
 const joinURL = c => location.origin + '/?room=' + c;
 function qr(c) { if (!window.qrcode) return ''; const q = window.qrcode(0, 'M'); q.addData(joinURL(c)); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 10, scalable: true })}</div>`; }
 function lobby(v) {
-  const need = K.GAMES[v.set.game].min, few = here(v).length < need, no = v.set.game === 'math' && sharing(v), tv = U.mode === 'tv';
-  const foot = boss(v) ? btn('start', few ? t('few', { n: need }) : t('start'), '', few || no ? 'disabled' : '') + txt('setup', t('setup')) : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`, top = `<header class="bar">${ib('menu', 'menu', t('menu'))}<span class="sp"></span>`;
+  const need = v.plan ? 2 : K.GAMES[v.set.game].min, few = here(v).length < need, no = !v.plan && v.set.game === 'math' && sharing(v), tv = U.mode === 'tv';
+  const foot = boss(v) ? btn('start', few ? t(v.plan ? 'tourmin' : 'few', { n: need }) : t(v.plan ? 'tourstart' : 'start'), '', few || no ? 'disabled' : '') + (v.plan ? '' : txt('setup', t('setup'))) : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`, top = `<header class="bar">${ib('menu', 'menu', t('menu'))}${chatBtn()}<span class="sp"></span>`;
   if (tv) return `<div class="col">${top}</header><div class="main"><div class="tvlobby"><div class="tvcode"><div class="code"><b>${v.code}</b></div>${qr(v.code)}<p class="lead">${t('scan', { u: esc(location.host) })}</p></div><div>${cast(v)}${picker(v)}<div class="foot">${foot}</div></div></div></div></div>`;
   return `<div class="col lobby">${top}${v.code ? `<button class="txt" data-a="invite" style="display:flex;align-items:center;gap:.45rem;color:var(--text);margin-right:-.6rem">${t('send_')}${ico('share', 1.35)}</button>` : txt('lang', li() ? 'English' : '中文', `data-v="${li() ? 'en' : 'zh'}"`)}</header>
     <div class="main">${v.code ? `<button class="code" data-a="code"><b>${v.code}</b><small>${t('invite_')}</small></button>` : `<p class="lead">${t('tapname')}</p>`}${cast(v)}${picker(v)}</div><div class="foot">${foot}</div></div>`;
