@@ -43,7 +43,7 @@
   }
   function addBot(s) {
     const free = BOTS.filter(b => !s.players.some(p => p.name === b));
-    return join(s, { id: 'b' + Date.now().toString(36) + rnd(1e6), name: free[0] || 'Bot', bot: true });
+    let id; do { id = 'b' + Date.now().toString(36) + rnd(1e6); } while (s.players.some(p => p.id === id)); return join(s, { id, name: free[0] || 'Bot', bot: true }); // two bots never share an id
   }
   function online(s, id, on) {
     const p = P(s, id); if (!p) return;
