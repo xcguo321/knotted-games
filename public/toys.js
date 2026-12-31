@@ -110,8 +110,8 @@ export class Panel {
 }
 
 // ---------- animals ----------
-// Ten felt animals. Each one is an egg with a sewn face and shiny bead eyes, plus ears or a beak.
-export const COLORS = ['#E8702A', '#F3EBDD', '#58A84B', '#5B62B8', '#E86F8E', '#9A5F35', '#8896A5', '#F4BC2E', '#F0B9C0', '#2F79BD'];
+// Thirteen felt animals. Each one is an egg with a sewn face and shiny bead eyes, plus ears or a beak.
+export const COLORS = ['#E8702A', '#F3EBDD', '#58A84B', '#5B62B8', '#E86F8E', '#9A5F35', '#8896A5', '#F4BC2E', '#F0B9C0', '#2F79BD', '#A25BB5', '#2E9E8F', '#D2483C'];
 const INK = '#1B1013', S = 512, sph = (r, a = 28, b = 20) => new THREE.SphereGeometry(r, a, b);
 
 // ---------- paint ----------
@@ -133,7 +133,10 @@ const PAINT = [
   p => p.path('M-240 -60Q-120 -130 0 -34 120 -130 240 -60 214 80 78 40 0 30 -78 40 -214 80 -240 -60Z', '#2D333D').el(0, 78, 84, 62, '#FBF7F0').el(-86, -20, 30, 32, '#fff').el(86, -20, 30, 32, '#fff').eyes(84, -18, 20).el(0, 48, 24, 17, INK).path('M0 64V84M-26 84Q-12 102 0 84 12 102 26 84', 0, INK, 7),
   p => p.eyes(94, -26, 23).cheeks(150, 34, '#F0863A90', 28).el(0, 230, 130, 70, '#FFE38A'),
   p => p.eyes(88, -10, 23).path('M-14 34H14L0 50Z', '#C6476A', '#C6476A', 9).path('M0 54V70M-28 70Q-12 90 0 70 12 90 28 70', 0, '#7A2B40', 7).cheeks(140, 48, '#EF7F9890', 30).el(0, 226, 110, 76, '#FFF4F1'),
-  p => p.path('M0 -40Q60 -150 150 -96 214 -50 186 70 150 250 0 250 -150 250 -186 70 -214 -50 -150 -96 -60 -150 0 -40Z', '#FBF7F0').eyes(82, -22, 24).cheeks(142, 36, '#F3A07E90')
+  p => p.path('M0 -40Q60 -150 150 -96 214 -50 186 70 150 250 0 250 -150 250 -186 70 -214 -50 -150 -96 -60 -150 0 -40Z', '#FBF7F0').eyes(82, -22, 24).cheeks(142, 36, '#F3A07E90'),
+  p => p.el(-58, -168, 20, 15, '#C78BD6').el(6, -190, 14, 11, '#C78BD6').el(60, -160, 24, 17, '#C78BD6').eyes(84, -16, 29).smile(36, 44, 26).cheeks(148, 42, '#F9A9C8A0').el(-96, 196, 17, 17, '#EBC4EF').el(-34, 214, 17, 17, '#EBC4EF').el(34, 214, 17, 17, '#EBC4EF').el(96, 196, 17, 17, '#EBC4EF'),
+  p => p.el(0, 66, 128, 74, '#BFE9D3').el(0, 230, 120, 84, '#BFE9D3').eyes(88, -34, 24).el(-26, 32, 9, 12, '#1F6B61').el(26, 32, 9, 12, '#1F6B61').path('M-46 82L-32 106-18 88ZM18 88L32 106 46 82Z', '#FFFDF5').path('M-84 74Q0 104 84 74', 0, '#1F4F48', 8).cheeks(168, 28, '#F2A07F90', 22),
+  p => p.path('M-256 -256H256V-26Q150 6 0 -8 -150 6 -256 -26Z', '#2C1E24').el(-80, -62, 48, 52, '#fff').el(80, -62, 48, 52, '#fff').el(-72, -56, 24, 28, INK).el(72, -56, 24, 28, INK).el(-64, -68, 8, 8, '#fff').el(80, -68, 8, 8, '#fff').smile(38, 34, 26).cheeks(146, 34, '#F9A08AA0').path('M0 92V256', 0, '#2C1E24', 9).el(-120, 118, 32, 34, '#2C1E24').el(120, 118, 32, 34, '#2C1E24').el(-62, 200, 28, 30, '#2C1E24').el(62, 200, 28, 30, '#2C1E24')
 ];
 function skin(i) {
   const k = document.createElement('canvas'); k.width = k.height = S; const c = k.getContext('2d'); c.fillStyle = COLORS[i]; c.fillRect(0, 0, S, S); c.translate(S / 2, S / 2); PAINT[i](P(c));
@@ -173,6 +176,9 @@ export function toy(i) {
   if (i === 7) { put(sph(.125), '#F0802A', 0, .015, .42, 0, 0, [1.45, .52, .9]); put(sph(.03), C, 0, .53, 0, .5, 0, [.8, 2.2, .8]); put(sph(.026), C, .035, .51, 0, -.6, 0, [.8, 2, .8]); }
   if (i === 8) two(s => { put(sph(.1), C, s * .15, .62, -.01, -s * .14, 0, [.95, 2.7, .6]); put(sph(.06), '#E58398', s * .155, .62, .045, -s * .14, 0, [.8, 3, .3]); });
   if (i === 9) { put(ear(.07, .15, .8), '#F0A02C', 0, .03, .4, 0, 1.75); two(s => put(sph(.18), C, s * .43, -.06, 0, s * .34, 0, [.34, 1.3, .75])); }
+  if (i === 10) two(s => { put(sph(.13), C, s * .12, -.45, .17, 0, 0, [1, .72, 1.05]); put(sph(.13), C, s * .32, -.4, .1, s * .3, 0, [1.05, .72, 1]); put(sph(.12), C, s * .44, -.27, -.03, s * .75, 0, [1.15, .66, 1]); put(sph(.045), '#EBC4EF', s * .52, -.2, .03); });
+  if (i === 11) [-1.02, -.52, 0, .52, 1.02].forEach(a => put(ear(.085, a ? .15 : .19, .45), '#F5B53A', Math.sin(a) * .36, Math.cos(a) * .42, -.02, -a));
+  if (i === 12) two(s => { put(sph(.022), '#2C1E24', s * .15, .52, .02, -s * .42, 0, [1, 5, 1]); put(sph(.05), '#2C1E24', s * .2, .63, .02); });
   g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g;
 }
 // The brass ring and cap that hold a toy on its cord.
