@@ -8,6 +8,8 @@ function openLocal(bots) {
   if (bots) for (let i = 0; i < 3; i++) K.addBot(L.s);
   U.mode = 'local'; U.who = null; U.d = {}; render();
 }
+// Remembers that this tab is in a room, so a reload goes straight back in.
+const here_ = on => { try { on ? sessionStorage.setItem('kg_in', '1') : sessionStorage.removeItem('kg_in'); } catch (e) { } };
 const NET = { ws: null, tries: 0, want: null, plain: false, in: false, late: [] };
 // Works like a WebSocket, but with plain requests, for networks that block the real thing.
 function plainSocket() {
@@ -15,7 +17,8 @@ function plainSocket() {
   const post = m => { const f = first; first = false; return fetch('/pipe', { method: 'POST', body: JSON.stringify({ s, m, first: f }) }).then(r => r.ok ? r.json() : Promise.reject(r.status)); };
   const wait = () => post().then(a => { if (w.readyState !== 1) return; a.forEach(x => w.onmessage({ data: JSON.stringify(x) })); wait(); }).catch(() => w.close());
   w.close = () => { if (w.readyState === 3) return; w.readyState = 3; if (w.onclose) w.onclose(); };
-  w.send = m => { post(m).catch(() => w.close()); };
+  let line = Promise.resolve(); w.bufferedAmount = 0; // one at a time, so nothing arrives out of order
+  w.send = m => { w.bufferedAmount += 1e5; line = line.then(() => post(m)).then(() => { w.bufferedAmount -= 1e5; }).catch(() => w.close()); };
   setTimeout(() => { if (w.readyState) return; w.readyState = 1; post(w.hello()).then(wait).catch(() => w.close()); });
   return w;
 }
@@ -26,14 +29,15 @@ function connect(first) {
   if (!NET.plain) setTimeout(() => { if (w.readyState === 0) w.close(); }, 6000);
   w.onmessage = e => {
     const m = JSON.parse(e.data); heard = true; NET.tries = 0;
-    if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = true; const late = NET.late; NET.late = []; late.forEach(x => { if (now() - x[1] < 6000) send(x[0]); }); }
-    if (m.t === 'view') { U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); }
+    if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); here_(1); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = true; const late = NET.late; NET.late = []; late.forEach(x => { if (now() - x[1] < 6000) send(x[0]); }); }
+    if (m.t === 'view') { const was = U.v; U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) play('join', p.av); }); }
+    if (m.t === 'ink') inkIn(m); if (m.t === 'inkat' && m.r === INK.r) INK.sent = m.n;
     if (m.t === 'react') { const p = U.v && U.v.players.find(x => x.id === m.id); if (p) toast(T.rx[li()][m.e], p.av); }
     if (m.t === 'err') { toast(t('e_' + m.m)); if (m.m === 'room' && NET.want && NET.want.t === 'back') { mem.set('kg_room', null); quit(); } }
   };
   w.onclose = () => { NET.in = false; if (!NET.want) return; if (!heard) NET.plain = !NET.plain; toast(t(U.mode === 'net' || U.mode === 'tv' ? 'lost' : 'waking')); NET.t = setTimeout(() => connect(NET.want), Math.min(8000, 700 * 2 ** NET.tries++)); };
 }
-function quit() { NET.want = null; NET.late = []; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } L = null; U.mode = 'home'; U.v = null; U.who = null; U.d = {}; closeSheet(); render(); }
+function quit() { here_(0); NET.want = null; NET.late = []; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } L = null; U.mode = 'home'; U.v = null; U.who = null; U.d = {}; closeSheet(); render(); }
 function send(a, as) {
   if (U.mode === 'local') {
     const r = K.act(L.s, as || 'table', a, now()); if (r.err === 'few') toast(t('few', { n: r.n })); if (r.err === 'solo') toast(t('solo'));
