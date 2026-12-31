@@ -83,6 +83,11 @@ h1, h2, .big { font-weight: 900; line-height: 1.04; letter-spacing: -.012em; tex
 .flat .logo::before { content: "knotted"; font-weight: 900; font-size: 4.6rem; line-height: 1; display: block; color: var(--berry); }
 .flat .logo b { position: static; display: block; margin-top: .5rem; }
 .flat .spot::before { display: grid; place-items: end center; height: 100%; font-size: 3.4rem; line-height: 1; }
+/* Without 3D, the animals still hang from cords. At the end, a longer cord means more points. */
+.flat .hangs .rope { display: block; top: 0; height: 4px; border-radius: 4px; background: var(--berry); }
+.flat :is(.hangs, .hero, .solo) .spot[data-toy] { background: linear-gradient(var(--berry), var(--berry)) 50% 0 / 3px calc(100% - 3.1rem) no-repeat; }
+.flat .end .one { min-height: 7rem; }
+.flat.wide .hangs .spot::before { font-size: 2.5rem; } .flat.wide .hangs .spot[data-toy] { background-size: 3px calc(100% - 2.2rem); } .flat.wide .end .one { min-height: 6rem; }
 
 /* Lobby */
 .code { display: block; margin: 0 auto; text-align: center; }
