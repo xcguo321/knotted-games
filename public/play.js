@@ -8,19 +8,30 @@ function openLocal(bots) {
   if (bots) for (let i = 0; i < 3; i++) K.addBot(L.s);
   U.mode = 'local'; U.who = null; U.d = {}; render();
 }
-const NET = { ws: null, tries: 0, want: null };
+const NET = { ws: null, tries: 0, want: null, plain: false };
+// Works like a WebSocket, but with plain requests, for networks that block the real thing.
+function plainSocket() {
+  const s = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''), w = { readyState: 0 }; let first = true;
+  const post = m => { const f = first; first = false; return fetch('/pipe', { method: 'POST', body: JSON.stringify({ s, m, first: f }) }).then(r => r.ok ? r.json() : Promise.reject(r.status)); };
+  const wait = () => post().then(a => { if (w.readyState !== 1) return; a.forEach(x => w.onmessage({ data: JSON.stringify(x) })); wait(); }).catch(() => w.close());
+  w.close = () => { if (w.readyState === 3) return; w.readyState = 3; if (w.onclose) w.onclose(); };
+  w.send = m => { post(m).catch(() => w.close()); };
+  setTimeout(() => { if (w.readyState) return; w.readyState = 1; post(w.hello()).then(wait).catch(() => w.close()); });
+  return w;
+}
 function connect(first) {
   NET.want = first; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); }
-  const w = NET.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  w.onopen = () => { NET.tries = 0; w.send(JSON.stringify(NET.want)); };
+  const w = NET.ws = NET.plain ? plainSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); let heard = false;
+  w.hello = () => JSON.stringify(NET.want); w.onopen = () => w.send(w.hello());
+  if (!NET.plain) setTimeout(() => { if (w.readyState === 0) w.close(); }, 6000);
   w.onmessage = e => {
-    const m = JSON.parse(e.data);
+    const m = JSON.parse(e.data); heard = true; NET.tries = 0;
     if (m.t === 'in') { U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); closeSheet(); toastBox.textContent = ''; stayOn(); }
     if (m.t === 'view') { U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; render(); }
     if (m.t === 'react') { const p = U.v && U.v.players.find(x => x.id === m.id); if (p) toast(T.rx[li()][m.e], p.av); }
     if (m.t === 'err') { toast(t('e_' + m.m)); if (m.m === 'room' && NET.want && NET.want.t === 'back') { mem.set('kg_room', null); quit(); } }
   };
-  w.onclose = () => { if (!NET.want) return; if (U.mode === 'net' || U.mode === 'tv') toast(t('lost')); NET.t = setTimeout(() => connect(NET.want), Math.min(8000, 700 * 2 ** NET.tries++)); };
+  w.onclose = () => { if (!NET.want) return; if (!heard) NET.plain = !NET.plain; toast(t(U.mode === 'net' || U.mode === 'tv' ? 'lost' : 'waking')); NET.t = setTimeout(() => connect(NET.want), Math.min(8000, 700 * 2 ** NET.tries++)); };
 }
 function quit() { NET.want = null; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } L = null; U.mode = 'home'; U.v = null; U.who = null; U.d = {}; closeSheet(); render(); }
 function send(a, as) {
