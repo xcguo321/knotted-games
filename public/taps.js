@@ -14,9 +14,9 @@ const SHEETS = {
   add: () => btn('addp', t('addp')) + btn('addb', t('addb'), 'alt') + txt('close', t('close')),
   some: () => { const v = curView(); return `<h2>${t('whogot')}</h2>${faces(v.players.filter(p => p.id !== v.R.artist), 'got')}${txt('close', t('close'))}`; }
 };
-function openSheet(name, html) { if (sheet.hidden) back = document.activeElement; U.sheet = html ? '' : name; sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html || SHEETS[name]()}</div>`; sheet.hidden = false; play('swish'); const i = $('input:not([type=hidden])', sheet); if (i && !i.value) i.focus({ preventScroll: true }); }
+function openSheet(name, html) { if (sheet.hidden) back = document.activeElement; U.sheet = html ? '' : name; sheet.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html || SHEETS[name]()}</div>`; sheet.hidden = false; play('swish'); const i = $('input:not([type=hidden])', sheet); (i && !i.value ? i : sheet.firstChild).focus({ preventScroll: true }); }
 function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; sheet.innerHTML = ''; U.sheet = ''; if (back && back.isConnected) back.focus({ preventScroll: true }); }
-function freshSheet() { if (sheet.hidden || !U.sheet) return; if (!curView() && U.sheet !== 'more') return closeSheet(); const d = document.createElement('div'); d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${SHEETS[U.sheet]()}</div>`; morph(sheet.firstChild, d.firstChild); }
+function freshSheet() { if (sheet.hidden || !U.sheet) return; if (!curView() && U.sheet !== 'more') return closeSheet(); const d = document.createElement('div'); d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${SHEETS[U.sheet]()}</div>`; morph(sheet.firstChild, d.firstChild); }
 const avGrid = (cur, taken) => `<div class="avs">${COL.map((_, i) => `<button data-a="pickav" data-v="${i}" class="${i === cur ? 'on' : ''}" ${taken.includes(i) && i !== cur ? 'disabled' : ''} aria-label="${t('animal')} ${i + 1}">${pic(i, 3.3)}</button>`).join('')}</div>`;
 function edit(id) {
   const v = curView(), p = pl(v, id), b = boss(v); if (window.STAGE) STAGE.poke(id, Math.random() < .5 ? 1 : -1); if (!b && id !== v.me) return play('join', p.av); U.ed = { id, av: p.av, team: p.team };
@@ -70,7 +70,7 @@ document.addEventListener('click', e => {
   if (!OWN.includes(b.dataset.a)) play('tap'); buzz(6); A[b.dataset.a](b.dataset.v, b); render(); freshSheet();
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !sheet.hidden) return closeSheet(); if (!sheet.hidden) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const b = $('[data-a=enter],[data-a=edsave]', sheet); if (b) b.click(); } return; }
+  if (e.key === 'Escape' && !sheet.hidden) return closeSheet(); if (!sheet.hidden) { if (e.key === 'Enter' && !e.repeat && (e.target.tagName === 'INPUT' || e.target === sheet.firstChild)) { const b = $('[data-a=enter],[data-a=edsave]', sheet); if (b) b.click(); } return; }
   if (e.target.tagName === 'INPUT') return; if ($('[data-sl]', app) && /^Arrow/.test(e.key)) { e.preventDefault(); return setP((U.d.p == null ? 50 : U.d.p) + (/Right|Up/.test(e.key) ? 1 : -1)); }
   const k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? '⌫' : null, b = k && $(`.keys [data-v="${k}"]`, app); if (b) { e.preventDefault(); b.click(); } else if (e.key === 'Enter' && e.target === document.body) { const f = $('.foot .btn:not([disabled])', app); if (f) f.click(); }
 });
