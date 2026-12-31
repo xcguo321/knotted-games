@@ -1,14 +1,15 @@
 // ---------- shared parts ----------
 const btn = (a, label, cls = '', extra = '') => `<button class="btn ${cls}" data-a="${a}" ${extra}>${label}</button>`;
 const txt = (a, label, extra = '') => `<button class="txt" data-a="${a}" ${extra}>${label}</button>`;
-const ib = (a, icon, label) => `<button class="ib" data-a="${a}" aria-label="${label}">${ico(icon, 1.6)}</button>`;
+const ib = (a, icon, label, extra = '') => `<button class="ib" data-a="${a}" ${extra} aria-label="${label}">${ico(icon, 1.6)}</button>`;
 const pl = (v, id) => v.players.find(x => x.id === id) || { av: 0, name: '' };
 const nm = (v, id) => esc(pl(v, id).name);
 const boss = v => U.mode !== 'net' || v.me === v.lead;
 const here = v => v.players.filter(p => p.bot || p.on);
 const sharing = v => v.local && v.players.filter(p => !p.bot).length > 1;
 const spot = (p, more = '') => `<i class="spot" data-toy="${p.id}" data-av="${p.av}" ${more}></i>`;
-const bar = (v, mid = '') => `<header class="bar">${ib('menu', 'menu', t('menu'))}<div class="mid">${mid}</div><span class="step">${t('of', { a: v.n, b: v.total || v.set.rounds })}</span>${v.span ? '<div class="fuse" data-keep="fuse"><i data-fuse></i></div>' : ''}</header>`;
+const step_ = v => v.set.game === 'race' ? t('firstto', { n: v.set.rounds }) : v.set.rounds > 98 ? t('handn', { n: v.n }) : v.set.game === 'gomoku' && v.set.rounds === 1 ? '' : t('of', { a: v.n, b: v.total || v.set.rounds });
+const bar = (v, mid = '') => `<header class="bar">${ib('menu', 'menu', t('menu'))}<div class="mid">${mid}</div><span class="step">${step_(v)}</span>${v.span ? `<div class="fuse ${['raced', 'showdown'].includes(v.phase) ? 'calm' : ''}" data-keep="${v.phase === 'raced' || v.phase === 'showdown' ? 'calm' : 'fuse'}"><i data-fuse></i></div>` : ''}</header>`;
 const page = (v, main, foot = '', cls = '', mid = '') => `<div class="col ${cls}">${bar(v, mid)}<div class="main">${main}</div>${foot ? `<div class="foot">${foot}</div>` : ''}</div>`;
 const duo = (a, b) => U.mode === 'tv' && b ? `<div class="duo"><div>${a}</div><div>${b}</div></div>` : a + b;
 const nextBtn = (v, k = 'next') => boss(v) ? btn('next', v.n >= (v.total || v.set.rounds) && k !== 'nextclue' ? t('results') : t(k)) : `<p class="note">${t('waiting')} ${nm(v, v.lead)}</p>`;
@@ -32,10 +33,10 @@ function hangs(rows, one, big) {
   return `<div class="cast r${rows.length}">${rows.map((r, i) => `<div class="hangs"><div class="rope" data-rope='{"id":"l${i}"}'></div>${r.map(p => one(p, `data-on="l${i}"`)).join('')}</div>`).join('')}</div>`;
 }
 const inRows = (l, max) => l.length <= max ? [l] : [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))];
-const cast = v => hangs(inRows(v.players.concat(boss(v) && v.players.length < K.MAX ? [null] : []), U.mode === 'tv' ? 6 : 4), (p, on) => p ? `<button class="one ${p.on || p.bot ? '' : 'off'} ${v.set.teams ? 't' + p.team : ''}" data-a="edit" data-v="${p.id}">${spot(p, on)}<span>${esc(p.name)}</span></button>` : `<button class="one" data-a="add"><i class="spot plus">${ico('plus', 3.4)}</i><span>${t('add')}</span></button>`);
-const ORDER = ['draw', 'bet', 'closest', 'survey', 'untangle', 'math'];
+const cast = v => hangs(inRows(v.players.concat(boss(v) && v.players.length < K.MAX ? [null] : []), U.mode === 'tv' ? 6 : document.documentElement.classList.contains('wide') ? 7 : 4), (p, on) => p ? `<button class="one ${p.on || p.bot ? '' : 'off'} ${v.set.teams ? 't' + p.team : ''}" data-a="edit" data-v="${p.id}">${spot(p, on)}<span>${esc(p.name)}</span></button>` : `<button class="one" data-a="add"><i class="spot plus">${ico('plus', 3.4)}</i><span>${t('add')}</span></button>`);
+const ORDER = ['draw', 'poker', 'hue', 'race', 'gomoku', 'mid', 'bet', 'closest', 'survey', 'untangle', 'math'];
 const picker = v => {
-  const g = v.set.game; return `<div class="pick" data-swipe><h2>${t('g_' + g)}</h2><p>${t(g === 'math' && sharing(v) ? 'solo' : 'd_' + g)}</p>${boss(v) ? `<div class="tabs">${ORDER.map(x => `<button class="${x === g ? 'on' : ''}" data-a="set" data-k="game" data-v='"${x}"' aria-label="${t('g_' + x)}" aria-pressed="${x === g}">${ico(x)}</button>`).join('')}</div>` : ''}</div>`;
+  const g = v.set.game; return `<div class="pick" data-swipe>${boss(v) ? ib('step', 'left', t('prev_'), 'data-v="-1"') : '<span></span>'}<h2>${t('g_' + g)}</h2>${boss(v) ? ib('step', 'right', t('next_'), 'data-v="1"') : ''}<p>${t(g === 'math' && sharing(v) ? 'solo' : 'd_' + g)}</p>${boss(v) ? txt('games', ico('grid', 1.2) + t('allgames', { n: ORDER.length })) : ''}</div>`;
 };
 const joinURL = c => location.origin + '/?room=' + c;
 function qr(c) { if (!window.qrcode) return ''; const q = window.qrcode(0, 'M'); q.addData(joinURL(c)); q.make(); return `<div class="qr">${q.createSvgTag({ cellSize: 4, margin: 10, scalable: true })}</div>`; }
@@ -43,7 +44,7 @@ function lobby(v) {
   const need = K.GAMES[v.set.game].min, few = here(v).length < need, no = v.set.game === 'math' && sharing(v), tv = U.mode === 'tv';
   const foot = boss(v) ? btn('start', few ? t('few', { n: need }) : t('start'), '', few || no ? 'disabled' : '') + txt('setup', t('setup')) : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`, top = `<header class="bar">${ib('menu', 'menu', t('menu'))}<span class="sp"></span>`;
   if (tv) return `<div class="col">${top}</header><div class="main"><div class="tvlobby"><div class="tvcode"><div class="code"><b>${v.code}</b></div>${qr(v.code)}<p class="lead">${t('scan', { u: esc(location.host) })}</p></div><div>${cast(v)}${picker(v)}<div class="foot">${foot}</div></div></div></div></div>`;
-  return `<div class="col lobby">${top}${v.code ? `<button class="txt" data-a="invite" style="display:flex;align-items:center;gap:.45rem;color:var(--cream);margin-right:-.6rem">${t('send_')}${ico('share', 1.35)}</button>` : txt('lang', li() ? 'English' : '中文', `data-v="${li() ? 'en' : 'zh'}"`)}</header>
+  return `<div class="col lobby">${top}${v.code ? `<button class="txt" data-a="invite" style="display:flex;align-items:center;gap:.45rem;color:var(--text);margin-right:-.6rem">${t('send_')}${ico('share', 1.35)}</button>` : txt('lang', li() ? 'English' : '中文', `data-v="${li() ? 'en' : 'zh'}"`)}</header>
     <div class="main">${v.code ? `<button class="code" data-a="code"><b>${v.code}</b><small>${t('invite_')}</small></button>` : `<p class="lead">${t('tapname')}</p>`}${cast(v)}${picker(v)}</div><div class="foot">${foot}</div></div>`;
 }
 
@@ -53,7 +54,7 @@ function pad(c) {
   return `<div class="num ${s ? '' : 'nil'}" aria-live="polite">${s ? (c && c.k !== 'n' ? withUnit(s, c) : c ? cnum(+s) : s) : '0'}</div><p class="unit">${c && c.k === 'n' ? esc(tr(c.u)) + (aid(+s) ? (li() ? '，' : ', ') + aid(+s) : '') : ''}</p>
     <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', c && c.k === 'n' ? '000' : '', '0', '⌫'].map(k => k ? `<button data-a="key" data-v="${k}" data-m="${max}" ${k === '⌫' ? 'aria-label="Delete"' : ''}>${k === '⌫' ? ico('del', 1.8) : k}</button>` : '<span></span>').join('')}</div>`;
 }
-const pullRope = (v, n) => esc(JSON.stringify({ id: 'p', slide: 1, size: 104, marks: [{ id: v.me, av: pl(v, v.me).av, v: n / 100 }] }));
+const pullRope = (v, n, dye) => esc(JSON.stringify({ id: 'p', slide: 1, size: 104, dye, marks: [{ id: v.me, av: pl(v, v.me).av, v: n / 100 }] }));
 function slider(v) {
   const n = U.d.p == null ? 50 : U.d.p;
   return `<div class="num"><span data-pn>${n}</span>%</div><div class="pull" data-sl style="--p:${n}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}" aria-label="${t('your')}"><div class="rope" data-rope="${pullRope(v, n)}"></div></div>
@@ -90,13 +91,17 @@ function rows(v, line, cls = 'later') {
   const pts = v.R.pts || {}, sum = i => (pts[i] || []).reduce((a, x) => a + x[1], 0);
   return `<div class="rows ${cls}">${v.players.slice().sort((a, b) => sum(b.id) - sum(a.id) || b.score - a.score).map(p => { const n = sum(p.id), w = why(pts[p.id]); return `<div class="row">${pic(p.av, 2.5)}<div>${esc(p.name)}<small>${[line(p), w].filter(Boolean).join(li() ? '，' : ', ')}</small></div><strong class="${n ? '' : 'nil'}">${n ? '+' + n : p.score}</strong></div>`; }).join('')}</div>`;
 }
-// Everyone's guess hangs from one rope, and the brass ring slides to the real answer.
+// Everyone's guess hangs from one rope, and the brass ring slides to the real answer. Places are from 0 to 1.
+function hung(marks, ring, dye) {
+  const W = Math.min(innerWidth, U.mode === 'tv' ? 1180 : 512) - 60, size = U.mode === 'tv' ? 84 : marks.length > 6 ? 46 : 58, lev = []; let deep = 0;
+  marks.map(m => m.v * W).sort((a, b) => a - b).forEach(x => { let l = 0; while (lev[l] != null && x - lev[l] < size * .8) l++; lev[l] = x; deep = Math.max(deep, l); });
+  return `<div class="stay" style="position:relative;flex:none;margin:0 calc(var(--pad) * -1);height:${size * (1.75 + deep * .92)}px"><div class="rope" style="top:1.6rem" data-rope="${esc(JSON.stringify({ id: 'r', ring, size, dye, marks }))}"></div></div>`;
+}
 function measure(marks, ans, c) {
-  const vs = marks.map(m => m.v).concat(ans), pc = c.k === 'p', W = Math.min(innerWidth, U.mode === 'tv' ? 1180 : 512) - 60, size = U.mode === 'tv' ? 84 : marks.length > 6 ? 46 : 58; let lo = pc ? 0 : Math.min(...vs), hi = pc ? 100 : Math.max(...vs);
+  const vs = marks.map(m => m.v).concat(ans), pc = c.k === 'p'; let lo = pc ? 0 : Math.min(...vs), hi = pc ? 100 : Math.max(...vs);
   const log = c.k === 'n' && lo > 0 && hi / lo > 20, room = Math.max(c.k === 'y' ? 24 : Math.max(4, ans * .3), (hi - lo) * 1.12) - (hi - lo); if (log) { lo /= 1.3; hi *= 1.3; } else if (!pc) { lo -= room / 2; hi += room / 2; }
-  const f = log ? Math.log : x => x, at = v => Math.round((f(v) - f(lo)) / (f(hi) - f(lo)) * 1000) / 1000, lev = []; let deep = 0;
-  marks.map(m => at(m.v) * W).sort((a, b) => a - b).forEach(x => { let l = 0; while (lev[l] != null && x - lev[l] < size * .8) l++; lev[l] = x; deep = Math.max(deep, l); });
-  return `<div class="stay" style="position:relative;flex:none;margin:0 calc(var(--pad) * -1);height:${size * (1.75 + deep * .92)}px"><div class="rope" style="top:1.6rem" data-rope="${esc(JSON.stringify({ id: 'r', ring: at(ans), size, marks: marks.map(m => ({ id: m.id, av: m.av, v: at(m.v) })) }))}"></div></div>`;
+  const f = log ? Math.log : x => x, at = v => Math.round((f(v) - f(lo)) / (f(hi) - f(lo)) * 1000) / 1000;
+  return hung(marks.map(m => ({ id: m.id, av: m.av, v: at(m.v) })), at(ans));
 }
 function reveal(v) {
   const R = v.R;
