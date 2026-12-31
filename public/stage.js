@@ -1,57 +1,57 @@
-// The stage behind every screen: a velvet curtain, one warm lamp, and whatever hangs from the cords.
-// The page says what to show with empty boxes (data-toy, data-logo, data-rope, data-board) and the stage fills them.
+// The stage behind every screen: a knitted blanket in window light, and whatever hangs from the cords.
+// The page says what to show with empty boxes (data-toy, data-logo, data-rope, data-board, data-goban) and the stage fills them.
 import * as THREE from './three.js';
-import { Cord, smooth, weaveOver, cordMaterial, toy, ring, brass, COLORS, LOGO, LOGO_BAR } from './toys.js';
+import { Cord, Panel, Goban, round, smooth, weaveOver, cordMaterial, toy, ring, brass, felt, COLORS, LOGO, LOGO_BAR } from './toys.js';
 
 const canvas = document.getElementById('stage'), app = document.getElementById('app');
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CREAM = '#F6E9D2', want = (() => { try { return localStorage.getItem('kg_q'); } catch (e) { return ''; } })(), best = want === 'best' || want === 'low'; // for testing
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CREAM = '#FFF6E4', BERRY = '#C2504A', want = (() => { try { return localStorage.getItem('kg_q'); } catch (e) { return ''; } })(), best = want === 'best' || want === 'low'; // for testing
 const lerp = (a, b, t) => a + (b - a) * t, ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3), inOut = t => { t = Math.min(1, Math.max(0, t)); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
 const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.06;
+gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1;
 gl.shadowMap.enabled = want !== 'low'; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), FOV = 20, cam = new THREE.PerspectiveCamera(FOV, 1, 50, 9000);
 let W = 0, H = 0, D = 0, dpr = 1, cap = want === 'low' ? .5 : 2, dirty = 3, T = 0;
 const wx = x => x - W / 2, wy = y => H / 2 - y; // from the page's pixels to the stage
 
 // ---------- light ----------
-{ // a small photo studio, only seen as reflections
-  const room = new THREE.Scene(); room.background = new THREE.Color('#1c0709');
+{ // a bright room, only seen as reflections
+  const room = new THREE.Scene(); room.background = new THREE.Color('#d9b79a');
   const panel = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
-  panel(5, 5, -5, 6, 5, '#fff1dc', 9); panel(1.6, 7, 7, 1, 2, '#ffcab0', 5); panel(8, 2, 0, -7, 2, '#b2584a', 1.6); panel(6, 3, 0, 8, -3, '#ffffff', 2);
-  const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(room, .04).texture; scene.environmentIntensity = .72; pm.dispose();
+  panel(5, 6, -5, 6, 5, '#fff3e2', 4.6); panel(3, 7, 7, 1, 2, '#ffd9bd', 1.7); panel(9, 4, 0, -7, 2, '#e8b48f', .8); panel(7, 4, 0, 8, -3, '#ffffff', 1.6);
+  const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(room, .05).texture; scene.environmentIntensity = .62; pm.dispose();
 }
-const key = new THREE.DirectionalLight('#fff0da', 2.5), fill = new THREE.HemisphereLight('#ffe9d6', '#4a1016', .55); key.castShadow = true; key.shadow.bias = -.0016; key.shadow.normalBias = 1.2; scene.add(key, key.target, fill);
+const key = new THREE.DirectionalLight('#fff0dc', 2.15), fill = new THREE.HemisphereLight('#fff8ee', '#e2a884', .85); key.castShadow = true; key.shadow.bias = -.0016; key.shadow.normalBias = 1.2; scene.add(key, key.target, fill);
 
-// ---------- curtain ----------
-// The same velvet for every game. Only the colour of the light changes.
-const GEL = { home: '#7E1420', bet: '#7E1420', closest: '#123A86', survey: '#0A5A57', untangle: '#8A4A12', math: '#4B2A8C', draw: '#8F6410' };
-const U = { tint: { value: new THREE.Color(GEL.home) }, lamp: { value: new THREE.Vector3(0, 120, 520) }, power: { value: 1 }, time: { value: 0 }, hv: { value: new THREE.Vector2(1, 1) }, fs: { value: 90 }, dots: { value: 1 }, map: { value: null }, mat: { value: new THREE.Matrix4() }, sh: { value: 0 } };
+// ---------- blanket ----------
+// The same knitted blanket for every game. Only the colour of the wool changes.
+const GEL = TINT; // the colours are in screens2.js
+const U = { tint: { value: new THREE.Color(GEL.home) }, lamp: { value: new THREE.Vector3(0, 120, 520) }, power: { value: 1 }, time: { value: 0 }, hv: { value: new THREE.Vector2(1, 1) }, fs: { value: 90 }, st: { value: 22 }, map: { value: null }, mat: { value: new THREE.Matrix4() }, sh: { value: 0 } };
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-  uniforms: U, depthWrite: false,
+  uniforms: U, depthWrite: false, toneMapped: false,
   vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
   fragmentShader: `
     #include <packing>
-    uniform vec3 tint, lamp; uniform vec2 hv; uniform float power, time, sh, fs, dots; uniform sampler2D map; uniform mat4 mat; varying vec3 w;
+    uniform vec3 tint, lamp; uniform vec2 hv; uniform float power, time, sh, fs, st; uniform sampler2D map; uniform mat4 mat; varying vec3 w;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    float fold(vec2 p){ float y = p.y, x = p.x / fs + sin(y * .0017 + 1.3) * .16 + sin(y * .0053 + p.x * .008) * .05;
-      float a = sin(x * 6.283 + sin(x * 2.1 + .6) * 1.5 + sin(y * .0011) * .8), b = sin(x * 13.9 + sin(x * 3.3 + y * .0012) * 1.7 + 1.1), c = sin(x * 2.4 - .7);
-      return a * .62 + (1. - abs(a)) * .34 + b * .17 + c * .5; }
+    float drape(vec2 p){ float x = p.x / fs; return sin(x + sin(p.y * .0021 + 1.) * .9) * .62 + sin(x * 2.3 + p.y * .0016 + 2.) * .26 + sin(p.y / fs * .5 + x * .4) * .3; }
+    // One stitch is a V made of two slanted strands.
+    float knit(vec2 p){ float k = p.x / st * 2., c = floor(k), x = k - c - .5, m = mod(c, 2.) * 2. - 1., r = fract(p.y / st * 1.18 - x * m * 1.05) - .5; return sqrt(max(0., 1. - 3.9 * r * r)) * (1. - pow(abs(x) * 2., 3.) * .55); }
+    // Sunlight through a window, very soft.
+    float pane(vec2 q){ vec2 a = abs(q); float o = smoothstep(.62, .46, a.x) * smoothstep(.86, .66, a.y); return o * smoothstep(.0, .075, a.x) * smoothstep(.0, .075, abs(a.y - .27)); }
     void main(){
-      vec2 p = w.xy; float h = fold(p), hx = dFdx(h) * dots, hy = dFdy(h) * dots;
-      vec3 n = normalize(vec3(-hx * fs * .42, -hy * fs * .42, 1.)), l = normalize(vec3((lamp.xy - p) * .55 + vec2(-lamp.z * .34, lamp.z * .3), lamp.z * .8));
-      float d = length((p - lamp.xy) * vec2(1., .82)) / lamp.z, spot = exp(-d * d * 1.15), lit = max(dot(n, l), 0.);
-      float nap = hash(floor(p * 1.4)) * .10 + hash(floor(p * vec2(2.6, .22))) * .08;
-      float shade = 1.;
+      vec2 p = w.xy; float d = drape(p); vec2 o = p + vec2(0., d * 7.); float k = knit(o);
+      vec2 up = vec2(dFdx(d) / dFdx(p.x), dFdy(d) / dFdy(p.y)) * fs * .16 + (vec2(knit(o + vec2(1., 0.)), knit(o + vec2(0., 1.))) - k) * st * .115; vec3 n = normalize(vec3(-up, 1.));
+      float lit = dot(n, vec3(-.42, .48, .77)) / .77, wool = hash(floor(p * 1.7)) * .05 + hash(floor(p * vec2(.6, 2.4))) * .03;
+      float shade = 0.;
       if (sh > .5) { vec4 q = mat * vec4(w, 1.); vec3 c = q.xyz / q.w; float a = hash(gl_FragCoord.xy) * 6.283, s = 0.; vec2 v = vec2(cos(a), sin(a));
-        for (int i = 0; i < 14; i++) { v = mat2(-.7374, .6755, -.6755, -.7374) * v; vec2 o = c.xy + v * sqrt((float(i) + .5) / 14.) * .0115; if (o.x > 0. && o.x < 1. && o.y > 0. && o.y < 1.) s += step(unpackRGBAToDepth(texture2D(map, o)), c.z - .004); }
-        shade = 1. - s / 14. * .62; }
-      float deep = smoothstep(-1.25, .75, h), edge = pow(1. - n.z, 1.35);
-      vec3 col = tint * (.035 + (lit * lit * 1.05 + nap * .8) * mix(.34, 1., deep) * spot * power * shade);
-      col += (tint * 1.5 + vec3(.05, .025, .015)) * edge * lit * deep * .95 * spot * power * (shade * .7 + .3);
-      col *= .55 + .45 * smoothstep(1.25, .35, length(p / hv)); col += (hash(gl_FragCoord.xy + fract(time)) - .5) * .012;
-      gl_FragColor = vec4(max(col, 0.), 1.);
-      #include <tonemapping_fragment>
+        for (int i = 0; i < 14; i++) { v = mat2(-.7374, .6755, -.6755, -.7374) * v; vec2 e = c.xy + v * sqrt((float(i) + .5) / 14.) * .015; if (e.x > 0. && e.x < 1. && e.y > 0. && e.y < 1.) s += 1. - step(unpackRGBAToDepth(texture2D(map, e)), c.z - .004); }
+        shade = 1. - s / 14.; }
+      vec2 q = (p - lamp.xy) / max(hv.x, hv.y * .62); q = vec2(q.x * .96 + q.y * .28, q.y * .96 - q.x * .16); float sun = pane(q * .8);
+      vec3 col = tint * (.52 + .48 * lit) * mix(.875, 1.02, smoothstep(.0, .9, k)); col += (vec3(1., .96, .9) - col) * (.05 + wool) * smoothstep(.2, 1., k);
+      col *= mix(vec3(.985, .962, .945), vec3(1.085, 1.068, 1.025), sun * (1. - shade * .6)) * (.8 + .2 * power); col *= mix(vec3(1.), vec3(.97, .93, .9), smoothstep(.6, 1.45, length(p / hv)));
+      col *= mix(vec3(1.), vec3(.74, .61, .55), shade * .6); col += max(0., power - 1.) * vec3(.10, .085, .06) + (hash(gl_FragCoord.xy + fract(time)) - .5) * .008;
+      gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
       #include <colorspace_fragment>
     }` }));
 wall.position.z = -170; wall.renderOrder = -5; scene.add(wall);
@@ -60,8 +60,8 @@ let gelTo = new THREE.Color(GEL.home), powerTo = 1, lampTo = [0, .14], flash = 0
 function size() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (w === W && h === H && dpr === Math.min(devicePixelRatio || 1, cap)) return false;
   W = w; H = h; dpr = Math.min(devicePixelRatio || 1, cap); if (W * H * dpr * dpr > 4.2e6) dpr = Math.sqrt(4.2e6 / W / H);
-  gl.setPixelRatio(dpr); gl.setSize(W, H, false); U.dots.value = dpr; D = H / 2 / Math.tan(FOV * Math.PI / 360); cam.aspect = W / H; cam.position.set(0, 0, D); cam.near = D * .4; cam.far = D * 2.2; cam.updateProjectionMatrix();
-  const k = 1 + 170 / D + .04; wall.scale.set(W * k, H * k, 1); U.hv.value.set(W / 2 + 40, H / 2 + 40); U.fs.value = Math.max(74, Math.min(170, W * .19));
+  gl.setPixelRatio(dpr); gl.setSize(W, H, false); D = H / 2 / Math.tan(FOV * Math.PI / 360); cam.aspect = W / H; cam.position.set(0, 0, D); cam.near = D * .4; cam.far = D * 2.2; cam.updateProjectionMatrix();
+  const k = 1 + 170 / D + .04; wall.scale.set(W * k, H * k, 1); U.hv.value.set(W / 2 + 40, H / 2 + 40); U.fs.value = Math.max(74, Math.min(170, W * .2)); U.st.value = Math.max(19, Math.min(40, Math.min(W, H) * .052));
   key.position.set(-W * .32 - 120, H * .42 + 160, 760); const c = key.shadow.camera, m = 150; c.left = -W / 2 - m; c.right = W / 2 + m; c.top = H / 2 + m; c.bottom = -H / 2 - m; c.near = 100; c.far = 2600; c.updateProjectionMatrix();
   const s = Math.min(2048, gl.capabilities.maxTextureSize); if (key.shadow.mapSize.x !== s) { key.shadow.mapSize.set(s, s); }
   dirty = 3; return true;
@@ -73,9 +73,9 @@ const KNOT = (() => { const p = []; for (let i = 0; i <= 90; i++) { const t = i 
 const spring = (o, x, v, to, k, c, dt) => { o[v] += ((to - o[x]) * k - o[v] * c) * dt; o[x] += o[v] * dt; };
 const bend = (a, m, e, t) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * m + t * t * e;
 class Hang {
-  constructor(id, av) {
-    this.id = id; this.av = av; this.g = new THREE.Group(); this.swing = new THREE.Group(); this.toy = body(av); this.toy.add(ring()); this.bow = new THREE.Mesh(KNOT, cordMaterial(CREAM)); this.bow.castShadow = true; this.swing.add(this.toy, this.bow); this.g.add(this.swing); scene.add(this.g);
-    this.n = 30; this.cord = new Cord(this.n, 1, CREAM); scene.add(this.cord.mesh); this.knots = []; this.ph = Math.random() * 6.28;
+  constructor(id, av, dye = CREAM) {
+    this.id = id; this.av = av; this.g = new THREE.Group(); this.swing = new THREE.Group(); this.toy = body(av); this.toy.add(ring()); this.bow = new THREE.Mesh(KNOT, cordMaterial(dye)); this.dye = dye; this.bow.castShadow = true; this.swing.add(this.toy, this.bow); this.g.add(this.swing); scene.add(this.g);
+    this.n = 30; this.cord = new Cord(this.n, 1, dye); scene.add(this.cord.mesh); this.knots = []; this.ph = Math.random() * 6.28;
     Object.assign(this, { x: 0, vx: 0, y: 0, vy: 0, len: 0, vl: 0, th: (Math.random() - .5) * .1, w: 0, yaw: (Math.random() - .5) * .9, wyaw: 0, s: 1, vs: 0, wait: 0, gone: false, rope: null });
   }
   aim(o) { // x and y are the middle of the toy, top is where its cord is tied
@@ -110,14 +110,14 @@ function layLogo(r) {
   if (logo.s === s && logo.y === r.y && logo.x === r.x) return; logo.s = s; logo.y = r.y; logo.x = r.x; logo.g.clear();
   const path = LOGO.map(p => [X(p[0]), Y(p[1]), 0]); path[0][1] = path[1][1] = H / 2 + 60; path[1][1] = lerp(path[0][1], path[2][1], .5);
   const pts = weaveOver(smooth(path, Math.max(2, rad * .62)), rad), bar = smooth(LOGO_BAR.map(p => [X(p[0]), Y(p[1]), p[2] * rad]), Math.max(2, rad * .6));
-  logo.main = new Cord(pts.length, rad, CREAM); logo.main.lay_(pts, 0, 0); logo.bar = new Cord(bar.length, rad * .86, '#E8702A'); logo.bar.lay_(bar); logo.end = pts[pts.length - 1]; logo.r = rad; logo.g.add(logo.main.mesh, logo.bar.mesh); dirty = 3;
+  logo.main = new Cord(pts.length, rad, BERRY); logo.main.lay_(pts, 0, 0); logo.bar = new Cord(bar.length, rad * .86, '#F2B23A'); logo.bar.lay_(bar); logo.end = pts[pts.length - 1]; logo.r = rad; logo.g.add(logo.main.mesh, logo.bar.mesh); dirty = 3;
 }
 
 // ---------- ropes across the stage ----------
 // Toys hang from them. On an answer, a brass ring slides along to the right place.
 const hoop = () => { const m = new THREE.Mesh(new THREE.TorusGeometry(15, 3.6, 18, 48), brass()); m.rotation.y = Math.PI / 2 - .5; m.castShadow = true; return m; };
 class Rope {
-  constructor() { this.cord = new Cord(90, 5, CREAM); scene.add(this.cord.mesh); Object.assign(this, { t: 0, amp: 0, drop: calm ? 0 : 170, vd: 0, push: 0, x: -W, key: null, passed: new Set() }); }
+  constructor(dye) { this.dye = !!dye; this.cord = new Cord(90, dye ? 6 : 5, CREAM, 5.2, dye ? ['#4F97C2', '#7FB6CC', '#F6E2B8', '#EBA070', '#D0503F'] : null); scene.add(this.cord.mesh); Object.assign(this, { t: 0, amp: 0, drop: calm ? 0 : 170, vd: 0, push: 0, x: -W, key: null, passed: new Set() }); }
   at(x) { return this.y - Math.sin((x + W / 2 + 60) / (W + 120) * Math.PI) * 7 + this.drop; }
   set(r, d, key) {
     const X = v => wx(r.x + 30 + v * (r.w - 60)); this.y = wy(r.y); this.gone = false; if (d.slide) { this.x = X(d.marks[0].v); this.slide = true; }
@@ -148,13 +148,6 @@ function burst(x = 0, y = H * .2, k = 1) { if (calm) return; party.t = 0; party.
 // The board is 1000 by 1000, with (0, 0) in the top left corner, on every screen. The colours (INKS) are in draw.js.
 const R = 10.5, STEP = 5.5, CELL = 10, GRID = 100, CHUNK = 220;
 
-function felt() {
-  const n = 256, d = new Uint8Array(n * n * 4); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, h = new Float32Array(n * n);
-  for (let k = 0; k < 5200; k++) { let x = rnd() * n, y = rnd() * n, a = rnd() * 6.28; const v = rnd(); for (let i = 0; i < 16; i++) { h[((y | 0) & 255) * n + ((x | 0) & 255)] += .3 * v; a += (rnd() - .5) * .7; x += Math.cos(a) + n; y += Math.sin(a) + n; } }
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const g = (i, j) => h[((j + n) & 255) * n + ((i + n) & 255)], dx = g(x - 1, y) - g(x + 1, y), dy = g(x, y - 1) - g(x, y + 1), l = Math.hypot(dx, dy, 1.6), i = (y * n + x) * 4; d[i] = (dx / l * .5 + .5) * 255; d[i + 1] = (dy / l * .5 + .5) * 255; d[i + 2] = (1.6 / l * .5 + .5) * 255; d[i + 3] = 255; }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.repeat.set(1 / 260, 1 / 260); t.needsUpdate = true; return t;
-}
-const round = (w, r) => { const s = new THREE.Shape(), a = w / 2; s.moveTo(-a + r, -a); s.lineTo(a - r, -a); s.quadraticCurveTo(a, -a, a, -a + r); s.lineTo(a, a - r); s.quadraticCurveTo(a, a, a - r, a); s.lineTo(-a + r, a); s.quadraticCurveTo(-a, a, -a, a - r); s.lineTo(-a, -a + r); s.quadraticCurveTo(-a, -a, -a + r, -a); return s; };
 
 // One line of the drawing. It only ever grows at the tip, so it stays quick however long it gets.
 class Line {
@@ -182,20 +175,14 @@ class Line {
   drop() { this.parts.forEach(c => { this.b.g.remove(c.mesh); c.geo.dispose(); }); this.parts = []; }
 }
 
-class Board {
-  constructor(scene, dirty) {
-    this.dirty = dirty; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.lines = []; this.dying = []; this.q = []; this.hm = new Float32Array(GRID * GRID); this.y = 0; this.v = 0; this.tilt = 0; this.vt = 0; this.on = false;
-  }
+class Board extends Panel {
+  constructor(scene, dirty) { super(scene, dirty); this.lines = []; this.dying = []; this.q = []; this.hm = new Float32Array(GRID * GRID); }
   build() {
-    const geo = new THREE.ExtrudeGeometry(round(1000, 84), { depth: 30, bevelThickness: 16, bevelSize: 14, bevelSegments: 5, curveSegments: 14 }), pad = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#F3E8D3', roughness: 1, normalMap: felt(), normalScale: new THREE.Vector2(.55, .55) })); pad.position.z = -46; pad.receiveShadow = pad.castShadow = true; this.g.add(pad);
+    const geo = new THREE.ExtrudeGeometry(round(1000, 84), { depth: 30, bevelThickness: 16, bevelSize: 14, bevelSegments: 5, curveSegments: 14 }), pad = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF6E8', emissiveIntensity: .36, envMapIntensity: .35, roughness: 1, normalMap: felt(1 / 260), normalScale: new THREE.Vector2(.55, .55) })); pad.position.z = -46; pad.receiveShadow = pad.castShadow = true; this.g.add(pad);
     const edge = round(1024, 96).getPoints(16).map(p => [p.x, p.y, -30]), e2 = []; for (let i = 0; i < edge.length; i++) { const a = edge[i], b = edge[(i + 1) % edge.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); for (let k = 0; k < n; k++) e2.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, -30]); } e2.push(e2[0]);
     const pipe = new Cord(e2.length, 11, '#C9862B'); pipe.lay_(e2, 0, 0); this.g.add(pipe.mesh);
-    for (const s of [-1, 1]) { const pts = []; for (let i = 0; i < 60; i++) pts.push([s * 340, 510 + i * 55, -30]); const c = new Cord(60, 11, '#F6E9D2'); c.lay_(pts, 0, 0); this.g.add(c.mesh); }
+    for (const s of [-1, 1]) { const pts = []; for (let i = 0; i < 60; i++) pts.push([s * 340, 510 + i * 55, -30]); const c = new Cord(60, 11, CREAM); c.lay_(pts, 0, 0); this.g.add(c.mesh); }
     this.built = true;
-  }
-  place(r) { // r: the box on the page, or null when the board is not on this screen
-    if (!r || !r.w) { if (this.on) { this.on = false; this.out = 0; } return; }
-    if (!this.built) this.build(); this.size = r.w; this.x = r.wx(r.cx); this.to = r.wy(r.cy); if (!this.on) { this.on = true; if (!this.g.visible) { this.y = this.to + r.w * 1.6 + 200; this.v = 0; this.vt = .5; } this.g.visible = true; }
   }
   top(x, y) { let m = 0; const i = Math.round(x / CELL), j = Math.round(y / CELL); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < GRID && v < GRID) m = Math.max(m, this.hm[v * GRID + u]); } return m; }
   stamp(p) { const i = Math.round((p[0] + 500) / CELL), j = Math.round((500 - p[1]) / CELL); if (i >= 0 && j >= 0 && i < GRID && j < GRID) { const k = j * GRID + i; this.hm[k] = Math.max(this.hm[k], p[2] + R * .72); } }
@@ -210,11 +197,8 @@ class Board {
   feed(ev, now) { if (now) ev.forEach(e => this.run(e)); else this.q.push(...ev); this.dirty(); }
   run(e) { e[0] === 's' ? this.start(e[1], e[2], e[3]) : e[0] === 'm' ? this.add(e[1], e[2]) : e[0] === 'e' ? this.end() : e[0] === 'u' ? this.undo() : this.clear(); }
   step(dt) {
-    if (!this.built) return false; let busy = false; const s = this.size / 1000;
+    if (!this.built) return false; let busy = this.move(dt);
     if (this.q.length) { busy = true; this.debt = (this.debt || 0) + dt * Math.max(70, this.q.length / .14); while (this.debt >= 1 && this.q.length) { this.debt--; this.run(this.q.shift()); } } else this.debt = 0;
-    if (this.on) { this.v += ((this.to - this.y) * 88 - this.v * 12.5) * dt; this.y += this.v * dt; this.vt += (-30 * this.tilt - 2.6 * this.vt) * dt; this.tilt += this.vt * dt; if (Math.abs(this.to - this.y) + Math.abs(this.v) > .08 || Math.abs(this.tilt) + Math.abs(this.vt) > .0006) busy = true; else { this.y = this.to; this.v = this.tilt = this.vt = 0; } }
-    else if (this.g.visible) { this.out += dt; this.y += this.out * 5200 * dt; busy = true; if (this.out > .75) { this.g.visible = false; this.wipe(); } }
-    this.g.position.set(this.x || 0, this.y, 0); this.g.scale.setScalar(s); this.g.rotation.z = this.tilt * .05; this.g.rotation.x = Math.max(-.3, Math.min(.3, -this.v * .00022));
     this.dying = this.dying.filter(d => {
       d.t += dt; busy = true; if (d.t < 0) return true;
       if (d.back) { const n = d.l.pts.length, k = 1 - Math.pow(d.t / .28, 1.6); d.l.parts.forEach((c, i) => { c.show(0, Math.max(0, Math.min(c.n, k * n - i * CHUNK))); c.mesh.position.z = 14 * (1 - k); }); if (d.t >= .28) { d.l.drop(); return false; } return true; }
@@ -227,25 +211,25 @@ class Board {
 // ---------- reading the page ----------
 // Measured from the layout, not from the screen, so an element that is still flying in counts as already there.
 function box(e) { let x = 0, y = 0, n = e; const w = e.offsetWidth, h = e.offsetHeight; while (n && n !== app) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } for (n = e.parentElement; n && n !== app; n = n.parentElement) y -= n.scrollTop; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; }
-const board = new Board(scene, () => wake());
+const board = new Board(scene, () => wake()), goban = new Goban(scene, () => wake());
 function hang(id, av, o, seen) {
-  seen.add(id); let a = cast.get(id); if (a && a.av !== av) { const b = new Hang(id, av); Object.assign(b, { to: a.to, x: a.x, y: a.y, len: a.len, s: a.s, th: a.th, w: a.w, rope: a.rope, wyaw: 11 }); a.drop(); cast.set(id, a = b); }
-  if (!a) cast.set(id, a = new Hang(id, av)); a.gone = false; a.rope = o.rope || null; a.aim(o); return a;
+  seen.add(id); let a = cast.get(id); if (a && a.av !== av) { const b = new Hang(id, av, a.dye); Object.assign(b, { to: a.to, x: a.x, y: a.y, len: a.len, s: a.s, th: a.th, w: a.w, rope: a.rope, wyaw: 11 }); a.drop(); cast.set(id, a = b); }
+  if (!a) cast.set(id, a = new Hang(id, av, o.dye)); a.gone = false; a.rope = o.rope || null; a.aim(o); return a;
 }
 function sync() { // while the name of a game is shown, the stage stays empty
-  size(); const root = document.documentElement.classList.contains('intro') ? new DocumentFragment() : app, seen = new Set(), used = new Set(), le = root.querySelector('[data-logo]'), be = root.querySelector('[data-board]');
+  size(); const root = document.documentElement.classList.contains('intro') ? new DocumentFragment() : app, seen = new Set(), used = new Set(), le = root.querySelector('[data-logo]'), be = root.querySelector('[data-board]'), ge = root.querySelector('[data-goban]');
   if (le) { const r = box(le); if (!logo.on) { logo.on = true; logo.t = calm ? 9 : 0; logo.out = 0; logo.g.position.y = 0; logo.s = 0; } layLogo(r); } else if (logo.on) { logo.on = false; logo.out = .001; }
   root.querySelectorAll('[data-rope]').forEach(e => {
-    const d = JSON.parse(e.dataset.rope), r = box(e); used.add(d.id); let p = ropes.get(d.id); if (!p) ropes.set(d.id, p = new Rope()); const X = p.set(r, d, e.dataset.rope), lev = [], z = d.size;
+    const d = JSON.parse(e.dataset.rope), r = box(e); used.add(d.id); let p = ropes.get(d.id); if (p && p.dye !== !!d.dye) { p.end(); p = null; } if (!p) ropes.set(d.id, p = new Rope(d.dye)); const X = p.set(r, d, e.dataset.rope), lev = [], z = d.size;
     if (d.marks) d.marks.slice().sort((a, b) => a.v - b.v).forEach((m, i) => { const x = X(m.v); let l = 0; while (lev[l] != null && x - lev[l] < z * .8) l++; lev[l] = x; hang('m' + m.id, m.av, { x, top: p.at(x), y: p.y - z * .98 - l * z * .92, s: z * .74, z: l * -8, wait: d.slide ? 0 : .12 + i * .06, stiff: d.slide ? 7 : 1, rope: p, r: d.slide ? 3 : 0 }, seen); });
   });
   root.querySelectorAll('[data-toy]').forEach((e, i) => {
     const r = box(e), d = e.dataset; if (!r.h) return; const tied = d.tied != null && logo.end, p = d.on ? ropes.get(d.on) : null, s = d.tied != null ? r.h * .74 : Math.min(r.h * .72, r.w * .86, 230), x = tied ? logo.end[0] : wx(r.cx);
-    const a = hang(d.toy, +d.av, { x, y: d.tied != null ? wy(r.cy) - s * .02 : wy(r.y + r.h) + s * .54, top: tied ? logo.end[1] + 3 : p ? p.at(x) : H / 2 + 50, s, r: tied ? logo.r : d.knots != null ? Math.max(2.3, s * .04) : 0, wait: tied ? (logo.t < 1.6 ? 1.6 : .1) : i * .07, z: 0, stiff: 1, rope: p }, seen); if (d.knots != null) a.tie(Math.min(80, +d.knots)); else if (a.knots.length) a.tie(0);
+    const a = hang(d.toy, +d.av, { x, y: d.tied != null ? wy(r.cy) - s * .02 : wy(r.y + r.h) + s * .54, top: tied ? logo.end[1] + 3 : p ? p.at(x) : H / 2 + 50, s, r: tied ? logo.r : d.knots != null ? Math.max(2.3, s * .04) : 0, wait: tied ? (logo.t < 1.6 ? 1.6 : .1) : i * .07, z: 0, stiff: 1, rope: p, dye: tied ? BERRY : CREAM }, seen); if (d.knots != null) a.tie(Math.min(80, +d.knots)); else if (a.knots.length) a.tie(0);
     if (d.win != null && !a.won) setTimeout(() => { if (!a.won || a.gone) return; a.wyaw += 13; a.vl -= 260; burst(a.x, a.y - a.len); hit(.9); if (S.onwin) S.onwin(); }, calm ? 0 : 900); a.won = d.win != null;
   });
   for (const [id, a] of cast) if (!seen.has(id) && !a.gone) { a.gone = true; if (a.rope) { a.rope = null; a.to.top = H / 2 + 80; } } for (const [id, p] of ropes) if (!used.has(id) && !p.gone) { p.gone = true; p.t = 0; }
-  board.place(be ? { ...box(be), wx, wy } : null); wake();
+  board.place(be ? { ...box(be), wx, wy } : null); goban.place(ge ? { ...box(ge), wx, wy } : null); if (ge) goban.show(JSON.parse(ge.dataset.goban)); wake();
 }
 
 // ---------- the clock ----------
@@ -256,14 +240,14 @@ function frame(ms) {
   if (document.hidden) { running = false; return; } if (lazy && (skip = !skip)) return requestAnimationFrame(frame);
   const real = (ms - before) / 1000, dt = Math.min(.05, Math.max(.001, real)), steps = Math.ceil(dt / .0085), h = dt / steps; before = ms; T += dt; let busy = false;
   U.tint.value.lerp(gelTo, 1 - Math.exp(-dt * 4.2)); if (!near(U.tint.value.r, gelTo.r, .001) || !near(U.tint.value.g, gelTo.g, .001) || !near(U.tint.value.b, gelTo.b, .001)) busy = true;
-  flash *= Math.exp(-dt * 3.6); if (flash < .004) flash = 0; const p = lerp(U.power.value - (U.fl || 0), powerTo, 1 - Math.exp(-dt * 3.4)); U.fl = flash * 1.1; if (!near(p, powerTo, .003) || flash) busy = true; U.power.value = p + U.fl; key.intensity = 2.5 * lerp(.5, 1, p) + flash * 2.2; scene.environmentIntensity = .72 * lerp(.55, 1, p);
+  flash *= Math.exp(-dt * 3.6); if (flash < .004) flash = 0; const p = lerp(U.power.value - (U.fl || 0), powerTo, 1 - Math.exp(-dt * 3.4)); U.fl = flash * 1.1; if (!near(p, powerTo, .003) || flash) busy = true; U.power.value = p + U.fl; key.intensity = 2.15 * lerp(.7, 1, p) + flash * .9; scene.environmentIntensity = .62 * lerp(.8, 1, p);
   const l = U.lamp.value, lx = lampTo[0] * W, ly = lampTo[1] * H, q = 1 - Math.exp(-dt * 3); l.set(lerp(l.x, lx, q), lerp(l.y, ly, q), Math.max(W, H * .62) * .74); if (!near(l.x, lx, .5) || !near(l.y, ly, .5)) busy = true;
   if (logo.on && logo.main) { logo.t += dt; logo.main.show(0, inOut(logo.t / 1.75) * logo.main.n); logo.bar.show(0, ease((logo.t - 1.15) / .45) * logo.bar.n); logo.bar.mesh.visible = logo.t > 1.15; if (logo.t < 2) busy = true; }
   else if (logo.out) { logo.out += dt; logo.g.position.y += dt * 6200 * logo.out; busy = true; if (logo.out > .6) { logo.out = 0; logo.g.clear(); logo.main = logo.end = null; logo.s = 0; } }
   for (const [id, r] of ropes) { if (r.step(dt)) busy = true; if (r.gone && r.t > .5) { r.end(); ropes.delete(id); } }
   for (const [id, a] of cast) { if (a.rope) a.to.top = a.rope.at(a.x); for (let i = 0; i < steps; i++) a.step(h); a.pose(); if (a.gone || a.wait > 0 || a.grab || Math.abs(a.vl) > 3 || Math.abs(a.vx) > 3 || Math.abs(a.w) > .12 || Math.abs(a.wyaw) > .5 || a.knots.some(k => k.t < 1)) busy = true; if (a.gone && a.len < a.s * -.4) { a.drop(); cast.delete(id); } }
   if (party.t < 4) { party.t += dt; party.p.forEach((o, i) => { o.vx *= 1 - dt * 1.1; o.vy = o.vy * (1 - dt * 1.3) - 620 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.s * dt; dummy.position.set(o.x, o.y, o.z); dummy.rotation.set(o.a, o.b, o.a * .7); dummy.scale.setScalar(o.r); dummy.updateMatrix(); party.m.setMatrixAt(i, dummy.matrix); }); party.m.instanceMatrix.needsUpdate = true; busy = true; if (party.t >= 4) party.m.visible = false; }
-  if (board.step(dt)) busy = true; const sway = cast.size > 0 && !calm; if (busy) dirty = 2; lazy = !busy && dirty < 1;
+  if (board.step(dt)) busy = true; if (goban.step(dt)) busy = true; const sway = cast.size > 0 && !calm; if (busy) dirty = 2; lazy = !busy && dirty < 1;
   if (dirty > 0 || sway) {
     dirty--; U.time.value = T % 10; gl.shadowMap.needsUpdate = true; gl.render(scene, cam); if (key.shadow.map && !U.sh.value && gl.shadowMap.enabled) { U.map.value = key.shadow.map.texture; U.mat.value = key.shadow.matrix; U.sh.value = 1; dirty = 2; }
     if (!best && busy && frames++ > 20) { // a phone that cannot keep up gets a slightly softer picture
@@ -275,9 +259,9 @@ function wake() { dirty = 3; lazy = false; if (!running) { running = true; befor
 
 // ---------- small pictures for lists and buttons ----------
 function pictures() {
-  const n = 224, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(16, 1, .1, 20), k = new THREE.DirectionalLight('#fff0da', 2.3), out = [], k2 = document.createElement('canvas'), x = k2.getContext('2d'); k2.width = k2.height = n; k.position.set(-2, 3.4, 5); s.add(k, new THREE.HemisphereLight('#ffe9d6', '#5a1016', .7)); s.environment = scene.environment; s.environmentIntensity = .8; gl.setPixelRatio(1); gl.setSize(n, n, false); gl.setClearColor(0, 0);
+  const n = 224, s = new THREE.Scene(), c = new THREE.PerspectiveCamera(16, 1, .1, 20), k = new THREE.DirectionalLight('#fff0dc', 2), out = [], k2 = document.createElement('canvas'), x = k2.getContext('2d'); k2.width = k2.height = n; k.position.set(-2, 3.4, 5); s.add(k, new THREE.HemisphereLight('#fff8ee', '#e2a884', .9)); s.environment = scene.environment; s.environmentIntensity = .7; gl.setPixelRatio(1); gl.setSize(n, n, false); gl.setClearColor(0, 0);
   const snap = o => { s.add(o); gl.render(s, c); s.remove(o); x.clearRect(0, 0, n, n); x.drawImage(canvas, 0, 0, n, n); return k2.toDataURL('image/png'); };
-  for (let i = 0; i < 10; i++) { const o = new THREE.Group(), b = body(i); b.rotation.y = -.2; b.rotation.x = .04; o.add(b); const tall = i === 8; c.position.set(0, tall ? .19 : .05, tall ? 5.2 : 4.05); c.lookAt(0, tall ? .2 : .06, 0); out.push(snap(o)); }
+  for (let i = 0; i < 10; i++) { const o = new THREE.Group(), b = body(i); b.rotation.y = -.2; b.rotation.x = .04; o.add(b); const tall = i === 8, wide = i === 1; c.position.set(0, tall ? .19 : wide ? .01 : .05, tall ? 5.2 : wide ? 4.35 : 4.05); c.lookAt(0, tall ? .2 : wide ? .02 : .06, 0); out.push(snap(o)); }
   W = H = 0; return out;
 }
 
