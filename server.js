@@ -66,9 +66,10 @@ function paper(R, x) {
   const c = K.canvas(R.s, x.id); if (!c || !c.pad) { x.ink = null; return; } const fresh = !x.ink || x.ink.r !== c.r, l = c.pad.ops; if (fresh) x.ink = { r: c.r, n: 0 }; if (!fresh && l.length <= x.ink.n) return;
   if (fresh || !c.mine) tell(x.w, { t: 'ink', r: c.r, n: x.ink.n, o: l.slice(x.ink.n), all: fresh }); x.ink.n = l.length;
 }
-function seat(w, R, k, x) {
-  if (x.w && x.w !== w) { x.w.room = null; x.w.close(); }
-  x.w = w; w.room = R; w.key = k; if (x.id) K.online(R.s, x.id, true); x.read = x.ink = null; probe(w);
+// Someone sits down at their place. If they have the game open in two tabs, the newest one plays, and the other one is told so.
+function seat(w, R, k, x, tab) {
+  if (x.w && x.w !== w) { if (x.tab !== tab) tell(x.w, { t: 'moved' }); x.w.room = null; x.w.close(); }
+  x.w = w; x.tab = tab; w.room = R; w.key = k; if (x.id) K.online(R.s, x.id, true); x.read = x.ink = null; probe(w);
   tell(w, { t: 'in', code: R.s.code, key: k, tv: !x.id }); push(R); paper(R, x);
 }
 // How long a message takes to a phone and back. Needed to judge a reaction time fairly.
@@ -76,21 +77,21 @@ function probe(w) { if (w.ping) { w.asked = Date.now(); w.ping(); } }
 
 function hear(w, d) {
   const m = JSON.parse(d); if (!m || typeof m !== 'object') return; if (m.t === 'ink' ? ++w.k > 200 : ++w.n > 110) return;
-  const now = Date.now(); if (m.t === 'sync') return tell(w, { t: 'sync', c: m.c, s: now }); const av = Number.isInteger(m.av) && m.av >= 0 && m.av < K.AVATARS ? m.av : null;
+  const now = Date.now(); if (m.t === 'sync') return tell(w, { t: 'sync', c: m.c, s: now }); const av = Number.isInteger(m.av) && m.av >= 0 && m.av < K.AVATARS ? m.av : null, tab = typeof m.tab === 'string' ? m.tab.slice(0, 12) : '';
   if (m.t === 'host') {
     if (rooms.size > 500) return tell(w, { t: 'err', m: 'full' });
     const used = Array.isArray(m.used) ? m.used.filter(u => typeof u === 'string' && u.length < 48).slice(-240) : [], R = { s: K.create({ code: newCode(), used }), keys: new Map(), at: now }, k = key(), x = { id: null };
     if (!m.tv) { x.id = 'p' + key().slice(0, 8); if (K.join(R.s, { id: x.id, name: m.name, av }).err) return tell(w, { t: 'err', m: 'name' }); }
-    R.keys.set(k, x); rooms.set(R.s.code, R); return seat(w, R, k, x);
+    R.keys.set(k, x); rooms.set(R.s.code, R); return seat(w, R, k, x, tab);
   }
   if (m.t === 'join') {
     const R = rooms.get(String(m.code).toUpperCase()); if (!R) return tell(w, { t: 'err', m: 'room' });
     const id = 'p' + key().slice(0, 8), j = K.join(R.s, { id, name: m.name, av }); if (j.err) return tell(w, { t: 'err', m: j.err });
-    const k = key(), x = { id }; R.keys.set(k, x); return seat(w, R, k, x);
+    const k = key(), x = { id }; R.keys.set(k, x); return seat(w, R, k, x, tab);
   }
   if (m.t === 'back') {
     const R = rooms.get(String(m.code)), x = R && R.keys.get(m.key); if (!x || (x.id && !R.s.players.some(p => p.id === x.id))) return tell(w, { t: 'err', m: 'room' });
-    return seat(w, R, m.key, x);
+    if (m.again && x.w && x.tab !== tab) return tell(w, { t: 'moved' }); return seat(w, R, m.key, x, tab);
   }
   const R = w.room; if (!R) return; const x = R.keys.get(w.key); if (!x) return; R.at = now;
   if (m.t === 'ink') { if (K.ink(R.s, x.id, m.n, m.o, now)) each(R, y => paper(R, y)); else { const c = K.canvas(R.s, x.id); if (c && c.mine) tell(w, { t: 'inkat', r: c.r, n: c.pad.ops.length }); } return; }
