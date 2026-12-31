@@ -281,6 +281,7 @@ th { color: var(--soft); font-weight: 500; text-align: left; } td, th { padding:
 #toast div { display: flex; align-items: center; gap: .5rem; padding: .55rem 1.15rem; border-radius: 2rem; font-weight: 700; background: #FFFDF8; box-shadow: 0 0 0 1px rgba(71, 41, 29, .08), 0 14px 28px -10px rgba(96, 50, 28, .6); animation: sign .55s var(--spring), fade .3s 2.4s reverse forwards; }
 :has(.drawing) > #toast { top: auto; bottom: calc(var(--kb, 0px) + 6rem + env(safe-area-inset-bottom)); }
 #toast .pic { margin: -.4rem 0 -.4rem -.6rem; }
+#toast .stays { animation: sign .55s var(--spring); } #toast .stays::before { content: ""; flex: none; width: 1.15rem; height: 1.15rem; margin-left: -.25rem; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--berry); animation: spin 1s linear infinite; }
 .shouts { display: flex; justify-content: center; flex-wrap: wrap; }
 .shouts button { min-height: 2.75rem; padding: 0 .75rem; font-weight: 700; color: var(--soft); }
 .shouts button:active { color: var(--berry); transform: scale(1.15); }
@@ -305,8 +306,9 @@ th { color: var(--soft); font-weight: 500; text-align: left; } td, th { padding:
 @keyframes gone { to { opacity: 0; transform: translateY(-.7rem) scale(.985); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes hop { 40% { transform: scale(1.28) translateY(-.25rem); } }
+@keyframes spin { to { transform: rotate(1turn); } }
 @keyframes shake { 20%, 60% { transform: translateX(-.45rem); } 40%, 80% { transform: translateX(.45rem); } }
 @keyframes card { 0%, 100% { opacity: 0; } 10%, 82% { opacity: 1; } }
 @keyframes boom { from { opacity: 0; transform: scale(1.5); filter: blur(12px); } 16% { opacity: 1; filter: none; } 26% { transform: scale(1); } to { transform: scale(.955); } }
 @media (max-height: 690px) { .main { gap: .8rem; } .code b { font-size: 2.9rem; } .pick h2 { font-size: 1.85rem; } .pull { height: 8.6rem; } .btn { min-height: 3.35rem; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; } #card.go { animation-duration: 1.4s !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } #toast div { animation: none !important; } #card.go { animation-duration: 1.4s !important; } }
