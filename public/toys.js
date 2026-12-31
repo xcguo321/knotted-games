@@ -154,7 +154,7 @@ function egg() {
   const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI, y = -Math.cos(a), r = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y), 2.35)), 1 / 2.35); pts.push(new THREE.Vector2(r * .445 * (1 - y * .1), y * .5)); }
   const g = new THREE.LatheGeometry(pts, 48), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) p.getZ(i) >= -.02 ? u.setXY(i, .5 + p.getX(i) * 1.02, .5 + p.getY(i) * 1.02) : u.setXY(i, .01, .99); g.computeVertexNormals();
   const n = g.attributes.normal, m = 41; for (let j = 0; j < m; j++) { const a = j, b = 48 * m + j, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); }
-  return g;
+  const o = g.toNonIndexed(), v = o.attributes.uv; for (let i = 0; i < v.count; i += 3) if ([0, 1, 2].some(k => v.getX(i + k) < .02 && v.getY(i + k) > .98)) for (let k = 0; k < 3; k++) v.setXY(i + k, .01, .99); return o; // no thin line where the face ends
 }
 // A soft pointed ear.
 function ear(w, h, d = .5) { const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(new THREE.Vector2(w * Math.pow(1 - t, .62) * (1 - .12 * t), h * (1 - Math.pow(1 - t, 1.5)))); } pts[14].x = 0; const g = new THREE.LatheGeometry(pts, 22); g.scale(1, 1, d); return g; }
