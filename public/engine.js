@@ -1,0 +1,373 @@
+// The rules of every game. It has no screen code and no network code,
+// so the same file runs in the browser (one phone) and on the server (many phones).
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./content.js'));
+  else root.KNOT = make(root.KNOT_CONTENT);
+})(typeof self !== 'undefined' ? self : this, function (C) {
+
+  const GAMES = {
+    bet: { min: 2, rounds: [5, 8, 12] }, closest: { min: 2, rounds: [5, 8, 12] }, survey: { min: 2, rounds: [5, 8, 12] },
+    untangle: { min: 3, rounds: [1, 2, 3] }, math: { min: 2, rounds: [3, 5, 7] }
+  };
+  const TIMERS = [0, 20, 30, 45, 60], MAX = 10, AVATARS = 10;
+  const BOTS = ['Rex', 'Cleo', 'Momo', 'Dot', 'Bao', 'Pip', 'Taro', 'Gus', 'Nori'];
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  const create = o => ({
+    code: o.code || '', local: !!o.local, pass: false, phase: 'lobby', players: [], lead: null,
+    set: { game: 'bet', rounds: 5, timer: o.local ? 0 : 30, topic: 'all', teams: false },
+    used: o.used || [], n: 0, games: 0, R: null, dl: 0, span: 0
+  });
+  const P = (s, id) => s.players.find(p => p.id === id);
+  const live = s => s.players.filter(p => p.bot || p.on);
+  const humans = s => s.players.filter(p => !p.bot);
+
+  function join(s, o) {
+    if (s.players.length >= MAX) return { err: 'full' };
+    const taken = s.players.map(p => p.av);
+    let av = o.av;
+    if (av == null || taken.includes(av)) av = [...Array(AVATARS).keys()].find(i => !taken.includes(i));
+    let name = String(o.name || '').trim().slice(0, 14);
+    if (!name) return { err: 'name' };
+    const base = name; let k = 2;
+    while (s.players.some(p => p.name === name)) name = base.slice(0, 11) + ' ' + k++;
+    const red = s.players.filter(p => p.team === 0).length;
+    const p = { id: o.id, name, av, bot: !!o.bot, on: true, team: red > s.players.length - red ? 1 : 0, score: 0, night: 0, wins: 0, streak: 0 };
+    s.players.push(p);
+    if (!p.bot && !s.lead) s.lead = p.id;
+    return { ok: true, p };
+  }
+  function addBot(s) {
+    const free = BOTS.filter(b => !s.players.some(p => p.name === b));
+    return join(s, { id: 'b' + Date.now().toString(36) + rnd(1e6), name: free[0] || 'Bot', bot: true });
+  }
+  function online(s, id, on) {
+    const p = P(s, id); if (!p) return;
+    p.on = on;
+    if (!on && s.lead === id) { const h = humans(s).find(x => x.on); if (h) s.lead = h.id; }
+  }
+
+  // Close enough to count as a direct hit, and near enough for a smaller prize.
+  const tol = c => c.k === 'y' ? 3 : c.k === 'p' ? 2 : Math.floor(c.a * .04);
+  const near = c => c.k === 'y' ? 10 : c.k === 'p' ? 6 : Math.max(1, Math.floor(c.a * .12));
+
+  function deal(s, list) {
+    let left = list.filter(c => !s.used.includes(c.id));
+    if (!left.length) { const ids = list.map(c => c.id); s.used = s.used.filter(u => !ids.includes(u)); left = list; }
+    const c = pick(left); s.used.push(c.id); return c;
+  }
+  const setClock = (s, now, x) => { s.span = s.set.timer * 1000 * (x || 1); s.dl = s.span ? now + s.span : 0; };
+  function go(s, phase, now, x) { s.phase = phase; s.dl = 0; s.span = 0; if (s.R) s.R.bt = {}; if (x) setClock(s, now, x); }
+
+  function start(s, now) {
+    const g = s.set.game;
+    if (live(s).length < GAMES[g].min) return { err: 'few', n: GAMES[g].min };
+    s.pass = s.local && humans(s).length > 1;
+    if (g === 'math' && s.pass) return { err: 'solo' };
+    s.players.forEach(p => { p.score = 0; p.streak = 0; });
+    s.n = 0; s.turn = rnd(live(s).length); s.lastFaker = null; next(s, now); return { ok: true };
+  }
+  function next(s, now) {
+    s.n++;
+    if (s.n > s.set.rounds) return over(s);
+    const g = s.set.game, L = live(s);
+    if (!L.length) return over(s);
+    s.R = { bt: {}, pts: {} };
+    if (g === 'untangle') {
+      const opts = L.length > 1 ? L.filter(p => p.id !== s.lastFaker) : L;
+      Object.assign(s.R, { faker: pick(opts).id, clue: 0, spent: false, yarnFirst: null });
+      s.lastFaker = s.R.faker; return clue(s, now);
+    }
+    if (g === 'math') { s.R.steps = chain(s.n); s.R.in = {}; s.R.t0 = now; return go(s, 'guess', now, 1); }
+    if (g === 'survey' && s.n === s.set.rounds) {
+      const t = deal(s, C.top3); s.R.top = { q: t.q, f: t.f, o: shuffle(t.o.map((x, i) => ({ x, ok: i < 3 }))) }; s.R.picks = {};
+      return go(s, 'final', now, 1.5);
+    }
+    const pool = C.cards.filter(c => g === 'survey' ? c.k === 'p' : (s.set.topic === 'all' || c.t === s.set.topic));
+    s.R.card = deal(s, pool); s.R.in = {}; s.R.bets = {};
+    if (g !== 'closest') s.R.g = L[(s.turn + s.n - 1) % L.length].id;
+    go(s, 'guess', now, 1);
+  }
+  function clue(s, now) {
+    const R = s.R; R.clue++; R.prompt = deal(s, C.prompts);
+    R.ans = {}; R.votes = {}; R.yarn = {}; R.h = {}; R.tangled = null;
+    go(s, s.pass ? 'clue' : 'hunch', now, 1);
+  }
+  function chain(level) {
+    const n = 2 + Math.min(level, 4); let v = 3 + rnd(9); const out = [v];
+    while (out.length <= n) {
+      const op = pick(['+', '-', '×', '÷', '+', '×']); let x, r;
+      if (op === '+') { x = 2 + rnd(18); r = v + x; }
+      if (op === '-') { x = 2 + rnd(12); r = v - x; }
+      if (op === '×') { x = 2 + rnd(4); r = v * x; }
+      if (op === '÷') { x = 2 + rnd(4); r = v / x; }
+      if (!Number.isInteger(r) || r < 1 || r > 160) continue;
+      out.push([op, x, r]); v = r;
+    }
+    return out;
+  }
+  const chainAnswer = st => st[st.length - 1][2];
+
+  function pending(s) {
+    const R = s.R, ids = live(s).map(p => p.id);
+    switch (s.phase) {
+      case 'guess': return R.g ? (R.in[R.g] == null && ids.includes(R.g) ? [R.g] : []) : ids.filter(i => R.in[i] == null);
+      case 'bet': return ids.filter(i => i !== R.g && R.bets[i] == null);
+      case 'final': return ids.filter(i => !R.picks[i]);
+      case 'hunch': return ids.filter(i => R.h[i] === undefined);
+      case 'clue': return ids.filter(i => R.ans[i] === undefined);
+      case 'vote': return s.pass ? [] : ids.filter(i => R.votes[i] === undefined);
+    }
+    return [];
+  }
+
+  // Everyone has answered, or time is up.
+  function advance(s, now) {
+    const R = s.R, g = s.set.game;
+    if (s.phase === 'guess') {
+      if (R.g) {
+        if (R.in[R.g] == null) {
+          R.house = true; const c = R.card;
+          R.in[R.g] = c.k === 'p' ? clamp(Math.round(c.a + gauss() * 25), 0, 100) : c.k === 'y' ? c.a + Math.round(gauss() * 30) : Math.max(1, Math.round(c.a * Math.exp(gauss() * .6)));
+        }
+        return go(s, 'bet', now, 1);
+      }
+      return g === 'math' ? scoreMath(s) : scoreClosest(s);
+    }
+    if (s.phase === 'bet') return scoreBet(s);
+    if (s.phase === 'final') return scoreFinal(s);
+    if (s.phase === 'hunch') {
+      const w = R.h[R.faker];
+      if (w && !R.spent && w !== R.faker) { R.tangled = w; R.spent = true; }
+      return go(s, 'clue', now, 1);
+    }
+    if (s.phase === 'clue') return go(s, 'debate', now, 3);
+    if (s.phase === 'debate') return go(s, 'vote', now, 1);
+    if (s.phase === 'vote') return s.pass ? null : count(s);
+  }
+  function give(s, id, k, n) { if (!n) return; (s.R.pts[id] = s.R.pts[id] || []).push([k, n]); const p = P(s, id); if (p) p.score += n; }
+
+  function scoreBet(s) {
+    const R = s.R, c = R.card, v = R.in[R.g], d = c.a - v, survey = s.set.game === 'survey';
+    let fooled = 0; R.right = {};
+    for (const [id, b] of Object.entries(R.bets)) {
+      let k = null, n = 0;
+      if (survey) {
+        if (d && Math.sign(b) === Math.sign(d)) { if (Math.abs(b) === 1) { k = 'side'; n = 1; } else if (Math.abs(d) >= 15) { k = 'far'; n = 2; } }
+      } else if (b === 0) { if (Math.abs(d) <= tol(c)) { k = 'same'; n = 3; } }
+      else if (d && Math.sign(b) === Math.sign(d)) { k = 'side'; n = 1; }
+      const p = P(s, id); R.right[id] = !!k;
+      if (k) { give(s, id, k, n); p.streak++; if (p.streak >= 3) give(s, id, 'streak', 1); } else { p.streak = 0; fooled++; }
+    }
+    if (!R.house) {
+      const x = Math.abs(d);
+      if (x <= tol(c)) give(s, R.g, 'spot', 3); else if (x <= near(c)) give(s, R.g, 'near', 2);
+      give(s, R.g, 'fool', Math.min(3, fooled));
+    }
+    go(s, 'reveal');
+  }
+  function scoreClosest(s) {
+    const R = s.R, a = R.card.a, list = Object.entries(R.in).map(([id, v]) => [id, Math.abs(v - a)]).sort((x, y) => x[1] - y[1]);
+    if (list.length) {
+      const best = list[0][1], rest = list.filter(x => x[1] > best), second = rest.length ? rest[0][1] : null;
+      list.forEach(([id, d]) => {
+        if (d === best) give(s, id, 'closest', 2); else if (d === second && live(s).length > 2) give(s, id, 'second', 1);
+        if (d <= tol(R.card)) give(s, id, 'spoton', 1);
+      });
+    }
+    go(s, 'reveal');
+  }
+  function scoreFinal(s) {
+    const R = s.R;
+    for (const [id, a] of Object.entries(R.picks)) { const n = a.filter(i => R.top.o[i].ok).length; give(s, id, 'top', n); if (n === 3) give(s, id, 'all3', 2); }
+    go(s, 'finalreveal');
+  }
+  function scoreMath(s) {
+    const R = s.R, a = chainAnswer(R.steps);
+    Object.entries(R.in).filter(([, x]) => x.v === a).sort((x, y) => x[1].at - y[1].at).forEach(([id], i) => give(s, id, i ? 'right' : 'first', i ? 1 : 3));
+    go(s, 'reveal');
+  }
+  function count(s) {
+    const R = s.R, t = {}, ids = Object.keys(R.votes);
+    ids.forEach(i => { if (R.votes[i]) t[R.votes[i]] = (t[R.votes[i]] || 0) + 1; });
+    const top = Object.keys(t).sort((a, b) => t[b] - t[a])[0];
+    settle(s, top && t[top] > ids.length / 2 ? top : null);
+  }
+  function settle(s, who) {
+    const R = s.R, last = R.clue >= (s.pass ? 2 : 3);
+    R.accused = who;
+    if (who === R.faker) {
+      s.players.forEach(p => { if (p.id !== R.faker && (s.pass || R.votes[p.id] === R.faker)) give(s, p.id, 'caught', 2); });
+      if (R.yarnFirst) give(s, R.yarnFirst, 'yarn', 1);
+      R.end = 'caught'; return go(s, 'caseres');
+    }
+    give(s, R.faker, 'slip', 1);
+    if (last) { give(s, R.faker, 'escape', 2); R.end = 'escaped'; return go(s, 'caseres'); }
+    go(s, 'slip');
+  }
+  function over(s) {
+    s.phase = 'over'; s.dl = 0; s.games++;
+    const top = Math.max(0, ...s.players.map(p => p.score));
+    s.players.forEach(p => { p.night += p.score; });
+    if (s.set.teams) { const t = teams(s); if (t[0] !== t[1]) s.players.forEach(p => { if (p.team === (t[0] > t[1] ? 0 : 1)) p.wins++; }); }
+    else if (top) s.players.forEach(p => { if (p.score === top) p.wins++; });
+  }
+  // Teams are ranked by points per person, so three against two is still fair.
+  const teams = s => [0, 1].map(t => { const m = s.players.filter(p => p.team === t); return m.length ? Math.round(m.reduce((a, p) => a + p.score, 0) / m.length * 10) / 10 : 0; });
+
+  function act(s, id, a, now) {
+    const R = s.R, me = P(s, id), boss = id === 'table' || id === s.lead, waits = me && pending(s).includes(id);
+    const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e12;
+    switch (a.t) {
+      case 'guess':
+        if (s.phase !== 'guess' || !waits || !num(a.v)) return { err: 'no' };
+        R.in[id] = R.steps ? { v: a.v, at: now } : (R.card.k === 'p' ? clamp(Math.round(a.v), 0, 100) : a.v); break;
+      case 'bet':
+        if (s.phase !== 'bet' || !waits || !(s.set.game === 'survey' ? [-2, -1, 1, 2] : [-1, 0, 1]).includes(a.v)) return { err: 'no' };
+        R.bets[id] = a.v; break;
+      case 'pick':
+        if (s.phase !== 'final' || !waits || !Array.isArray(a.v) || new Set(a.v).size !== 3 || a.v.some(i => !(i >= 0 && i < 9))) return { err: 'no' };
+        R.picks[id] = a.v.slice(); break;
+      case 'hunch':
+        if (s.phase !== 'hunch' || !waits || (a.who && (!P(s, a.who) || a.who === id))) return { err: 'no' };
+        R.h[id] = a.who || null; break;
+      case 'ans': {
+        if (s.phase !== 'clue' || !waits) return { err: 'no' };
+        const k = R.prompt.k, ok = k === 'yn' ? [0, 1].includes(a.v) : k === 'num' ? Number.isInteger(a.v) && a.v >= 1 && a.v <= 10 : k === 'abc' ? [0, 1, 2].includes(a.v) : !!P(s, a.v);
+        if (!ok) return { err: 'no' }; R.ans[id] = a.v; break;
+      }
+      case 'yarn':
+        if (s.phase !== 'debate' || !me || a.who === id || !P(s, a.who)) return { err: 'no' };
+        if (R.yarn[id] === a.who) delete R.yarn[id]; else R.yarn[id] = a.who;
+        if (a.who === R.faker && !R.yarnFirst && R.yarn[id]) R.yarnFirst = id;
+        return { ok: true };
+      case 'vote':
+        if (s.phase !== 'vote' || !waits || a.who === id || (a.who && !P(s, a.who))) return { err: 'no' };
+        R.votes[id] = a.who || null; break;
+      case 'accuse':
+        if (s.phase !== 'vote' || !s.pass || !boss || (a.who && !P(s, a.who))) return { err: 'no' };
+        settle(s, a.who || null); return { ok: true };
+      case 'next':
+        if (!boss) return { err: 'no' };
+        if (s.phase === 'slip') { clue(s, now); return { ok: true }; }
+        if (['reveal', 'finalreveal', 'caseres'].includes(s.phase)) { next(s, now); return { ok: true }; }
+        if (s.phase === 'debate' || pending(s).length) { advance(s, now); return { ok: true }; }
+        return { err: 'no' };
+      case 'set':
+        if (!boss || s.phase !== 'lobby') return { err: 'no' };
+        if (a.k === 'game' && GAMES[a.v]) { const o = GAMES[a.v].rounds; if (s.set.game !== a.v) { s.set.game = a.v; if (!o.includes(s.set.rounds)) s.set.rounds = o[a.v === 'untangle' ? 1 : 0]; } }
+        else if (a.k === 'rounds' && GAMES[s.set.game].rounds.includes(a.v)) s.set.rounds = a.v;
+        else if (a.k === 'timer' && TIMERS.includes(a.v)) s.set.timer = a.v;
+        else if (a.k === 'topic' && (a.v === 'all' || C.topics[a.v])) s.set.topic = a.v;
+        else if (a.k === 'teams') s.set.teams = !!a.v; else return { err: 'no' };
+        return { ok: true };
+      case 'bot': return boss && s.phase === 'lobby' ? addBot(s) : { err: 'no' };
+      case 'kick':
+        if (!boss || s.phase !== 'lobby' || a.who === s.lead) return { err: 'no' };
+        s.players = s.players.filter(p => p.id !== a.who); return { ok: true };
+      case 'edit': {
+        const p = P(s, a.who || id); if (!p || s.phase !== 'lobby' || !(boss || p.id === id)) return { err: 'no' };
+        if (a.name != null) { const n = String(a.name).trim().slice(0, 14); if (n && !s.players.some(x => x !== p && x.name === n)) p.name = n; }
+        if (Number.isInteger(a.av) && a.av >= 0 && a.av < AVATARS && !s.players.some(x => x !== p && x.av === a.av)) p.av = a.av;
+        if (a.team === 0 || a.team === 1) p.team = a.team; return { ok: true };
+      }
+      case 'start': return boss && (s.phase === 'lobby' || s.phase === 'over') ? start(s, now) : { err: 'no' };
+      case 'lobby': if (!boss || s.phase !== 'over') return { err: 'no' }; s.phase = 'lobby'; s.R = null; return { ok: true };
+      case 'end': if (!boss || s.phase === 'lobby' || s.phase === 'over') return { err: 'no' }; over(s); return { ok: true };
+      default: return { err: 'no' };
+    }
+    if (!pending(s).length) advance(s, now);
+    return { ok: true };
+  }
+
+  function botMove(s, p, now) {
+    const R = s.R, others = live(s).filter(x => x.id !== p.id).map(x => x.id);
+    switch (s.phase) {
+      case 'guess': {
+        if (R.steps) { const a = chainAnswer(R.steps); return { t: 'guess', v: Math.random() < .72 ? a : Math.max(1, a + pick([-3, -2, -1, 1, 2, 4, 10])) }; }
+        const c = R.card;
+        return { t: 'guess', v: c.k === 'p' ? clamp(Math.round(c.a + gauss() * 20), 0, 100) : c.k === 'y' ? c.a + Math.round(gauss() * 22) : Math.max(1, Math.round(c.a * Math.exp(gauss() * .45))) };
+      }
+      case 'bet': {
+        const d = R.card.a - R.in[R.g], sure = Math.random() < .62, dir = (sure ? Math.sign(d) : -Math.sign(d)) || 1;
+        if (s.set.game === 'survey') return { t: 'bet', v: dir * (Math.random() < .35 ? 2 : 1) };
+        return { t: 'bet', v: Math.random() < .14 ? 0 : dir };
+      }
+      case 'final': { const all = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]), good = all.filter(i => R.top.o[i].ok && Math.random() < .55); return { t: 'pick', v: good.concat(all.filter(i => !R.top.o[i].ok)).slice(0, 3) }; }
+      case 'hunch': return { t: 'hunch', who: Math.random() < .5 ? pick(others) : null };
+      case 'clue': {
+        const q = R.prompt, blind = p.id === R.faker;
+        if (q.k === 'yn') return { t: 'ans', v: Math.random() < (blind ? .5 : q.p) ? 1 : 0 };
+        if (q.k === 'num') return { t: 'ans', v: blind ? 1 + rnd(10) : clamp(Math.round(q.p + gauss() * 2), 1, 10) };
+        if (q.k === 'abc') return { t: 'ans', v: blind ? rnd(3) : pick([0, 0, 1, 1, 2]) };
+        return { t: 'ans', v: pick(others) };
+      }
+      case 'vote': {
+        const h = others.filter(i => i !== R.faker);
+        if (p.id === R.faker) return { t: 'vote', who: pick(h) };
+        return { t: 'vote', who: Math.random() < .3 + R.clue * .12 ? R.faker : pick(others) };
+      }
+    }
+  }
+
+  // Call this a few times a second. It returns true when something changed.
+  function tick(s, now) {
+    if (s.phase === 'lobby' || s.phase === 'over') return false;
+    let ch = false; const R = s.R, ph = s.phase;
+    if (ph === 'debate' && !s.pass) for (const p of s.players) if (p.bot) {
+      if (!R.bt[p.id]) R.bt[p.id] = now + 1500 + rnd(9000);
+      else if (now > R.bt[p.id] && R.bt[p.id] !== Infinity) { const o = live(s).filter(x => x.id !== p.id); if (o.length && !R.yarn[p.id]) act(s, p.id, { t: 'yarn', who: pick(o).id }, now); R.bt[p.id] = Infinity; ch = true; }
+    }
+    for (const id of pending(s)) {
+      const p = P(s, id); if (!p.bot) continue;
+      if (!R.bt[id]) R.bt[id] = now + (R.steps ? 5000 + rnd(9000) : (s.pass ? 300 : 1000) + rnd(s.pass ? 500 : 2600));
+      else if (now >= R.bt[id]) { act(s, id, botMove(s, p, now), now); ch = true; if (s.phase !== ph || s.R !== R) return true; }
+    }
+    if (s.dl && now >= s.dl) { s.dl = 0; advance(s, now); return true; }
+    if (['guess', 'bet', 'final', 'hunch', 'clue', 'vote'].includes(s.phase) && !(s.phase === 'vote' && s.pass) && !pending(s).length) { advance(s, now); return true; }
+    return ch;
+  }
+
+  // What one person is allowed to see. Secrets are left out, never just hidden on screen.
+  function view(s, id, now) {
+    const R = s.R, ph = s.phase, me = P(s, id) ? id : null;
+    const v = {
+      code: s.code, local: s.local, pass: s.pass, phase: ph, set: s.set, me, lead: s.lead, n: s.n, games: s.games,
+      left: s.dl ? Math.max(0, s.dl - now) : 0, span: s.span, pend: pending(s), teams: s.set.teams ? teams(s) : null,
+      players: s.players.map(p => ({ id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, team: p.team, score: p.score, night: p.night, wins: p.wins, streak: p.streak }))
+    };
+    if (!R || ph === 'lobby' || ph === 'over') return v;
+    const o = v.R = {}, open = ph === 'reveal';
+    if (R.card) {
+      const c = R.card; o.card = { t: c.t, k: c.k, q: c.q, u: c.u, tol: tol(c) }; o.g = R.g; o.house = R.house;
+      if (open) { o.card.a = c.a; o.card.f = c.f; o.in = R.in; o.bets = R.bets; o.right = R.right; }
+      else if (ph === 'bet') { o.guess = R.in[R.g]; o.mine = me ? R.bets[me] : null; } else o.mine = me ? R.in[me] : null;
+    }
+    if (R.steps) { o.steps = open ? R.steps : R.steps.map((x, i) => i ? [x[0], x[1]] : x); if (open) { o.a = chainAnswer(R.steps); o.in = {}; for (const i in R.in) o.in[i] = { v: R.in[i].v, s: Math.round((R.in[i].at - R.t0) / 100) / 10 }; } else o.mine = me && R.in[me] ? R.in[me].v : null; }
+    if (R.top) {
+      const end = ph === 'finalreveal'; o.top = { q: R.top.q, o: R.top.o.map(z => end ? [z.x, z.ok] : [z.x]) };
+      if (end) { o.top.f = R.top.f; o.picks = R.picks; } else o.mine = me ? R.picks[me] : null;
+    }
+    if (R.prompt) {
+      const q = R.prompt, fake = me && me === R.faker; o.clue = R.clue; o.max = s.pass ? 2 : 3;
+      if (me) o.faker = !!fake;
+      if (ph === 'hunch') { o.can = !!fake && !R.spent; o.mine = me ? R.h[me] : undefined; }
+      if (ph === 'clue') {
+        o.k = q.k; o.mine = me ? R.ans[me] : undefined;
+        if (me && !fake) { const t = me === R.tangled; o.q = t ? q.c : q.q; if (q.k === 'abc') o.o = t ? q.co : q.o; }
+      }
+      if (['debate', 'vote', 'slip', 'caseres'].includes(ph)) { o.k = q.k; o.q = q.q; o.o = q.o; o.ans = R.ans; o.yarn = R.yarn; }
+      if (ph === 'vote') o.mine = me ? R.votes[me] : undefined;
+      if (ph === 'slip') o.accused = R.accused;
+      if (ph === 'caseres') Object.assign(o, { who: R.faker, tangled: R.tangled, decoy: q.c, votes: R.votes, end: R.end, accused: R.accused });
+    }
+    if (open || ph === 'finalreveal' || ph === 'caseres' || ph === 'slip') o.pts = ph === 'slip' ? null : R.pts;
+    return v;
+  }
+
+  return { create, join, addBot, online, act, tick, view, pending, humans, live, teams, GAMES, TIMERS, MAX, AVATARS, chainAnswer };
+});
