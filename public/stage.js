@@ -145,57 +145,59 @@ function burst(x = 0, y = H * .2, k = 1) { if (calm) return; party.t = 0; party.
 
 // ---------- the drawing board ----------
 // The drawing board: a felt cushion hung from two cords. Every line you draw is a real cord lying on it.
-// The board is 1000 by 1000, with (0, 0) in the top left corner, on every screen. The colours (INKS) are in draw.js.
-const R = 10.5, STEP = 5.5, CELL = 10, GRID = 100, CHUNK = 220;
+// The board is 1000 by 1000, with (0, 0) in the top left corner, on every screen. The colours (INKS) and the five widths are in paper.js.
+const R = 10.5, STEP = 5.5, CELL = 10, GRID = 100, CHUNK = 220, FLAT = [1, 1, 1, .7, .5]; // thick cords are a little flat, so nothing gets buried
 
 
 // One line of the drawing. It only ever grows at the tip, so it stays quick however long it gets.
 class Line {
-  constructor(b, color) { this.b = b; this.c = color; this.raw = []; this.pts = []; this.parts = []; this.fixed = 0; b.lines.push(this); }
+  constructor(b, color, w = 2) { this.b = b; this.c = color; this.rub = color === ERASER; this.r = (WIDTHS[w] || WIDTHS[2]) / 2; this.flat = this.rub ? .02 : FLAT[w] || 1; this.step = Math.max(STEP, this.r * .35); this.late = Math.ceil(this.r * 2.4 / this.step) + 5; this.raw = []; this.pts = []; this.parts = []; this.fixed = 0; b.lines.push(this); }
   add(x, y) {
     const q = this.raw, l = q[q.length - 1]; if (l && Math.hypot(x - l[0], y - l[1]) < 2.5) return; q.push([x, y]); const n = q.length; this.pts.length = this.fixed;
     if (n === 1) { this.go(x - 3, y); this.go(x + 3, y); return this.lay(); }
     if (n === 2) this.pts.length = this.fixed = 0;
     const a = n > 2 ? [(q[n - 3][0] + q[n - 2][0]) / 2, (q[n - 3][1] + q[n - 2][1]) / 2] : q[0], m = [(q[n - 2][0] + x) / 2, (q[n - 2][1] + y) / 2], k = q[n - 2];
-    const len = Math.hypot(k[0] - a[0], k[1] - a[1]) + Math.hypot(m[0] - k[0], m[1] - k[1]), c = Math.max(1, Math.round(len / STEP)); if (!this.pts.length) this.go(a[0], a[1]);
+    const len = Math.hypot(k[0] - a[0], k[1] - a[1]) + Math.hypot(m[0] - k[0], m[1] - k[1]), c = Math.max(1, Math.round(len / this.step)); if (!this.pts.length) this.go(a[0], a[1]);
     for (let i = 1; i <= c; i++) { const t = i / c; this.go((1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * k[0] + t * t * m[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * k[1] + t * t * m[1]); } this.fixed = this.pts.length;
-    const e = Math.max(1, Math.round(Math.hypot(x - m[0], y - m[1]) / STEP)); for (let i = 1; i <= e; i++) this.go(m[0] + (x - m[0]) * i / e, m[1] + (y - m[1]) * i / e); this.lay();
+    const e = Math.max(1, Math.round(Math.hypot(x - m[0], y - m[1]) / this.step)); for (let i = 1; i <= e; i++) this.go(m[0] + (x - m[0]) * i / e, m[1] + (y - m[1]) * i / e); this.lay();
   }
   go(x, y) { // lie on top of whatever is already there
-    const n = this.pts.length, p = this.pts[n - 1], base = Math.min(this.b.top(x, y), R * 7), z = base + R * .92; this.pts.push([x - 500, 500 - y, p ? p[2] + (z - p[2]) * .34 : z]); if (n > 9) this.b.stamp(this.pts[n - 9]);
+    const n = this.pts.length, p = this.pts[n - 1], base = Math.min(this.b.top(x, y, this.r), 80), z = this.rub ? base + 9 : base + this.r * this.flat * .92; this.pts.push([x - 500, 500 - y, p ? p[2] + (z - p[2]) * .34 : z]); if (n > this.late) this.stamp(this.pts[n - this.late]);
   }
+  stamp(p) { if (!this.rub) this.b.stamp(p, this.r * this.flat * .72, this.r); } // the eraser is a piece of the cushion's own cloth that covers what is below
   lay() {
     for (let k = 0; k * CHUNK < this.pts.length; k++) {
       let c = this.parts[k]; const s = k * CHUNK, seg = this.pts.slice(Math.max(0, s - 1), s + CHUNK); if (c && c.n === seg.length && c.done) continue;
-      if (!c) { c = this.parts[k] = new Cord(CHUNK + 1, R, INKS[this.c]); this.b.g.add(c.mesh); } c.lay_(seg, 0, 0); c.done = seg.length === CHUNK + (s ? 1 : 0) && this.fixed > s + CHUNK;
+      if (!c) { c = this.parts[k] = new Cord(CHUNK + 1, this.r, INKS[this.c]); c.flat = this.flat; if (this.rub) { c.mesh.material = this.b.cloth; c.mesh.castShadow = false; } this.b.g.add(c.mesh); } c.lay_(seg, 0, 0); c.done = seg.length === CHUNK + (s ? 1 : 0) && this.fixed > s + CHUNK;
     }
     while (this.parts.length * CHUNK >= this.pts.length + CHUNK) { const c = this.parts.pop(); this.b.g.remove(c.mesh); c.geo.dispose(); }
   }
-  end() { this.pts.slice(-9).forEach(p => this.b.stamp(p)); }
+  end() { this.pts.slice(-this.late).forEach(p => this.stamp(p)); }
   drop() { this.parts.forEach(c => { this.b.g.remove(c.mesh); c.geo.dispose(); }); this.parts = []; }
 }
 
 class Board extends Panel {
   constructor(scene, dirty) { super(scene, dirty); this.lines = []; this.dying = []; this.q = []; this.hm = new Float32Array(GRID * GRID); }
   build() {
-    const geo = new THREE.ExtrudeGeometry(round(1000, 84), { depth: 30, bevelThickness: 16, bevelSize: 14, bevelSegments: 5, curveSegments: 14 }), pad = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF6E8', emissiveIntensity: .36, envMapIntensity: .35, roughness: 1, normalMap: felt(1 / 260), normalScale: new THREE.Vector2(.55, .55) })); pad.position.z = -46; pad.receiveShadow = pad.castShadow = true; this.g.add(pad);
+    const geo = new THREE.ExtrudeGeometry(round(1000, 84), { depth: 30, bevelThickness: 16, bevelSize: 14, bevelSegments: 5, curveSegments: 14 }), pad = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF6E8', emissiveIntensity: .36, envMapIntensity: .35, roughness: 1, normalMap: felt(1 / 260), normalScale: new THREE.Vector2(.55, .55) })); this.cloth = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#FFF6E8', emissiveIntensity: .36, envMapIntensity: .35, roughness: 1 }); pad.position.z = -46; pad.receiveShadow = pad.castShadow = true; this.g.add(pad);
     const edge = round(1024, 96).getPoints(16).map(p => [p.x, p.y, -30]), e2 = []; for (let i = 0; i < edge.length; i++) { const a = edge[i], b = edge[(i + 1) % edge.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); for (let k = 0; k < n; k++) e2.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, -30]); } e2.push(e2[0]);
     const pipe = new Cord(e2.length, 11, '#C9862B'); pipe.lay_(e2, 0, 0); this.g.add(pipe.mesh);
     for (const s of [-1, 1]) { const pts = []; for (let i = 0; i < 60; i++) pts.push([s * 340, 510 + i * 55, -30]); const c = new Cord(60, 11, CREAM); c.lay_(pts, 0, 0); this.g.add(c.mesh); }
     this.built = true;
   }
-  top(x, y) { let m = 0; const i = Math.round(x / CELL), j = Math.round(y / CELL); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < GRID && v < GRID) m = Math.max(m, this.hm[v * GRID + u]); } return m; }
-  stamp(p) { const i = Math.round((p[0] + 500) / CELL), j = Math.round((500 - p[1]) / CELL); if (i >= 0 && j >= 0 && i < GRID && j < GRID) { const k = j * GRID + i; this.hm[k] = Math.max(this.hm[k], p[2] + R * .72); } }
+  top(x, y, r = R) { let m = 0; const i = Math.round(x / CELL), j = Math.round(y / CELL), n = Math.max(1, Math.round(r / CELL)); for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < GRID && v < GRID) m = Math.max(m, this.hm[v * GRID + u]); } return m; }
+  stamp(p, h, r) { const i = Math.round((p[0] + 500) / CELL), j = Math.round((500 - p[1]) / CELL), n = Math.max(0, Math.round((r - 7) / CELL)); for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) { const u = i + a, v = j + b; if (a * a + b * b <= n * n + 1 && u >= 0 && v >= 0 && u < GRID && v < GRID) { const k = v * GRID + u; this.hm[k] = Math.max(this.hm[k], p[2] + h); } } }
   // ---------- drawing ----------
-  start(c, x, y) { if (this.cur) this.cur.end(); this.cur = new Line(this, c); this.cur.add(x, y); this.dirty(); }
+  start(c, x, y, w) { if (this.cur) this.cur.end(); this.cur = new Line(this, c, w); this.cur.add(x, y); this.dirty(); }
   add(x, y) { if (this.cur) { this.cur.add(x, y); this.dirty(); } }
   end() { if (this.cur) this.cur.end(); this.cur = null; }
-  undo() { this.end(); const l = this.lines.pop(); if (!l) return; this.dying.push({ l, t: 0, back: true }); this.hm.fill(0); this.lines.forEach(k => k.pts.forEach(p => this.stamp(p))); this.dirty(); }
+  undo() { this.end(); const l = this.lines.pop(); if (!l) return; this.dying.push({ l, t: 0, back: true }); this.hm.fill(0); this.lines.forEach(k => k.pts.forEach(p => k.stamp(p))); this.dirty(); }
   clear() { this.end(); this.lines.forEach((l, i) => this.dying.push({ l, t: -Math.random() * .12, vx: (Math.random() - .5) * 420, vy: 160 + Math.random() * 200, r: (Math.random() - .5) * 2.6 })); this.lines = []; this.hm.fill(0); this.dirty(); }
+  gone() { if (!INK.r) this.wipe(); } // unless the next drawing is already on it
   wipe() { this.q = []; this.end(); this.lines.concat(this.dying.map(d => d.l)).forEach(l => l.drop()); this.lines = []; this.dying = []; this.hm.fill(0); this.dirty(); }
   // Someone else's lines come in small packets. Play them back evenly, so they flow.
   feed(ev, now) { if (now) ev.forEach(e => this.run(e)); else this.q.push(...ev); this.dirty(); }
-  run(e) { e[0] === 's' ? this.start(e[1], e[2], e[3]) : e[0] === 'm' ? this.add(e[1], e[2]) : e[0] === 'e' ? this.end() : e[0] === 'u' ? this.undo() : this.clear(); }
+  run(e) { e[0] === 's' ? this.start(e[1], e[2], e[3], e[4]) : e[0] === 'm' ? this.add(e[1], e[2]) : e[0] === 'e' ? this.end() : e[0] === 'u' ? this.undo() : this.clear(); }
   step(dt) {
     if (!this.built) return false; let busy = this.move(dt);
     if (this.q.length) { busy = true; this.debt = (this.debt || 0) + dt * Math.max(70, this.q.length / .14); while (this.debt >= 1 && this.q.length) { this.debt--; this.run(this.q.shift()); } } else this.debt = 0;

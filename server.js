@@ -1,7 +1,7 @@
 // Runs rooms for many phones. Start with: npm start
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const C = require('./public/content.js'), K = require('./public/holdem.js');
+const C = require('./public/content.js'), K = require('./public/party.js');
 
 // Optional: your older question file. Put it at data/cards.json and it is added to the pack.
 const old = path.join(__dirname, 'data', 'cards.json');
@@ -54,25 +54,32 @@ const server = http.createServer((q, r) => {
 const rooms = new Map(), key = () => crypto.randomBytes(12).toString('hex');
 const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[crypto.randomInt(24)]).join(''); } while (rooms.has(c)); return c; };
 const tell = (w, m) => { if (w && w.readyState === 1) w.send(JSON.stringify(m)); };
-function push(R) { const now = Date.now(); for (const [k, x] of R.keys) if (x.w) tell(x.w, { t: 'view', v: K.view(R.s, x.id, now) }); }
+const each = (R, f) => { for (const x of R.keys.values()) if (x.w) f(x); };
+function push(R) {
+  const now = Date.now(), end = ['over', 'standing', 'champion'].includes(R.s.phase);
+  each(R, x => { const v = K.view(R.s, x.id, now); if (end && x.id === R.s.lead) v.used = R.s.used.slice(-240); tell(x.w, { t: 'view', v }); news(R, x); }); // the host's phone remembers what came up, so the next room starts with something else
+}
+// New chat messages, guesses and private hints. Whoever just came in gets all that they are allowed to read.
+function news(R, x) { const all = x.read == null, m = K.log(R.s, x.id, x.read || 0); x.read = R.s.logN; if (all || m.length) tell(x.w, { t: 'log', all, m }); }
+// New lines of the drawing this person may see. They are not sent back to the person who drew them, unless that phone just came back.
+function paper(R, x) {
+  const c = K.canvas(R.s, x.id); if (!c || !c.pad) { x.ink = null; return; } const fresh = !x.ink || x.ink.r !== c.r, l = c.pad.ops; if (fresh) x.ink = { r: c.r, n: 0 }; if (!fresh && l.length <= x.ink.n) return;
+  if (fresh || !c.mine) tell(x.w, { t: 'ink', r: c.r, n: x.ink.n, o: l.slice(x.ink.n), all: fresh }); x.ink.n = l.length;
+}
 function seat(w, R, k, x) {
   if (x.w && x.w !== w) { x.w.room = null; x.w.close(); }
-  x.w = w; w.room = R; w.key = k; if (x.id) K.online(R.s, x.id, true);
-  tell(w, { t: 'in', code: R.s.code, key: k, tv: !x.id }); push(R); lines(R, w);
+  x.w = w; w.room = R; w.key = k; if (x.id) K.online(R.s, x.id, true); x.read = x.ink = null; probe(w);
+  tell(w, { t: 'in', code: R.s.code, key: k, tv: !x.id }); push(R); paper(R, x);
 }
-// The drawing game. New lines go to everyone except the person who drew them. Someone who just came in gets the whole drawing.
-function lines(R, w) { const q = R.s.R; if (q && q.ops && R.s.phase !== 'lobby') tell(w, { t: 'ink', r: K.inkKey(R.s), n: 0, o: q.ops, all: true }); }
-function relay(R, from) {
-  const q = R.s.R; if (!q || !q.ops) return; const r = K.inkKey(R.s); if (R.inkKey !== r) { R.inkKey = r; R.inkN = 0; } if (q.ops.length <= R.inkN) return;
-  const m = { t: 'ink', r, n: R.inkN, o: q.ops.slice(R.inkN) }; R.inkN = q.ops.length; for (const x of R.keys.values()) if (x.w && x.w !== from) tell(x.w, m);
-}
+// How long a message takes to a phone and back. Needed to judge a reaction time fairly.
+function probe(w) { if (w.ping) { w.asked = Date.now(); w.ping(); } }
 
 function hear(w, d) {
-  const m = JSON.parse(d); if (!m || typeof m !== 'object') return; if (m.t === 'ink' ? ++w.k > 200 : ++w.n > 60) return;
-  const now = Date.now(), av = Number.isInteger(m.av) && m.av >= 0 && m.av < K.AVATARS ? m.av : null;
+  const m = JSON.parse(d); if (!m || typeof m !== 'object') return; if (m.t === 'ink' ? ++w.k > 200 : ++w.n > 110) return;
+  const now = Date.now(); if (m.t === 'sync') return tell(w, { t: 'sync', c: m.c, s: now }); const av = Number.isInteger(m.av) && m.av >= 0 && m.av < K.AVATARS ? m.av : null;
   if (m.t === 'host') {
     if (rooms.size > 500) return tell(w, { t: 'err', m: 'full' });
-    const R = { s: K.create({ code: newCode() }), keys: new Map(), at: now }, k = key(), x = { id: null };
+    const used = Array.isArray(m.used) ? m.used.filter(u => typeof u === 'string' && u.length < 48).slice(-240) : [], R = { s: K.create({ code: newCode(), used }), keys: new Map(), at: now }, k = key(), x = { id: null };
     if (!m.tv) { x.id = 'p' + key().slice(0, 8); if (K.join(R.s, { id: x.id, name: m.name, av }).err) return tell(w, { t: 'err', m: 'name' }); }
     R.keys.set(k, x); rooms.set(R.s.code, R); return seat(w, R, k, x);
   }
@@ -86,17 +93,23 @@ function hear(w, d) {
     return seat(w, R, m.key, x);
   }
   const R = w.room; if (!R) return; const x = R.keys.get(w.key); if (!x) return; R.at = now;
-  if (m.t === 'ink') { if (K.ink(R.s, x.id, m.n, m.o)) relay(R, w); else if (R.s.phase === 'draw' && R.s.R.artist === x.id) tell(w, { t: 'inkat', r: K.inkKey(R.s), n: R.s.R.ops.length }); return; }
-  if (m.t === 'inkall') return lines(R, w);
-  if (m.t === 'act' && m.a && typeof m.a === 'object') { if (m.a.t === 'accuse') return; if (K.act(R.s, x.id || 'table', m.a, now).ok) { for (const [k, y] of R.keys) if (y.id && !R.s.players.some(p => p.id === y.id)) { tell(y.w, { t: 'err', m: 'room' }); R.keys.delete(k); } push(R); } }
-  if (m.t === 'react' && x.id && Number.isInteger(m.e) && m.e >= 0 && m.e < 6) for (const y of R.keys.values()) tell(y.w, { t: 'react', id: x.id, e: m.e });
-  if (m.t === 'leave') { R.keys.delete(w.key); w.room = null; if (x.id) { K.online(R.s, x.id, false); if (R.s.phase === 'lobby') { R.s.players = R.s.players.filter(p => p.id !== x.id); if (R.s.lead === x.id) R.s.lead = (K.humans(R.s)[0] || {}).id || null; } } push(R); }
+  if (m.t === 'ink') { if (K.ink(R.s, x.id, m.n, m.o, now)) each(R, y => paper(R, y)); else { const c = K.canvas(R.s, x.id); if (c && c.mine) tell(w, { t: 'inkat', r: c.r, n: c.pad.ops.length }); } return; }
+  if (m.t === 'inkall') { x.ink = null; return paper(R, x); }
+  if (m.t === 'art') { const o = K.picture(R.s, x.id, m.i); if (o) tell(w, { t: 'art', i: m.i, o }); return; }
+  if (m.t === 'act' || m.t === 'chat') { // every message has a number. One that arrives twice, because the phone was not sure, counts once
+    const a = m.t === 'chat' ? m : m.a; if (!a || typeof a !== 'object' || a.t === 'accuse') return; const q = typeof m.q === 'string' ? m.q.slice(0, 40) : null, was = q && (x.done = x.done || []).find(d => d[0] === q); if (was) return tell(w, { t: 'ack', q, r: was[1] });
+    const typed = m.t === 'chat' && K.voice(R.s, x.id) !== 'guess'; if (a.t === 'hit') a.lag = w.rtt == null ? 1200 : Math.min(1500, w.rtt + 350); a.q = q;
+    const { ok, err, m: hit, n, cool, left } = m.t === 'chat' ? K.chat(R.s, x.id, a, now) : K.act(R.s, x.id || 'table', a, now), r = { ok, err, m: hit, n, cool, left }; if (q) { x.done.push([q, r]); if (x.done.length > 80) x.done.shift(); tell(w, { t: 'ack', q, r }); }
+    if (!ok) return; if (typed) return each(R, y => news(R, y));
+    for (const [k, y] of R.keys) if (y.id && !R.s.players.some(p => p.id === y.id)) { tell(y.w, { t: 'err', m: 'room' }); R.keys.delete(k); } push(R);
+  }
+  if (m.t === 'leave') { R.keys.delete(w.key); w.room = null; if (x.id) { K.online(R.s, x.id, false); R.s.own = null; if (R.s.phase === 'lobby') { R.s.players = R.s.players.filter(p => p.id !== x.id); if (R.s.lead === x.id) R.s.lead = (K.humans(R.s)[0] || {}).id || null; } } push(R); }
 }
 const listen = (w, d) => { try { hear(w, d); } catch (e) { console.log('Ignored a bad message:', e.message); } };
 function gone(w) { const R = w.room, x = R && R.keys.get(w.key); if (x && x.w === w) { x.w = null; if (x.id) K.online(R.s, x.id, false); push(R); } }
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
-wss.on('connection', w => { w.alive = true; w.n = w.k = 0; w.on('pong', () => { w.alive = true; }); w.on('error', () => { }); w.on('message', d => listen(w, d)); w.on('close', () => gone(w)); });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536 });
+wss.on('connection', w => { w.alive = true; w.n = w.k = 0; w.on('pong', () => { w.alive = true; if (w.asked) { w.rtt = Date.now() - w.asked; w.asked = 0; } }); w.on('error', () => { }); w.on('message', d => listen(w, d)); w.on('close', () => gone(w)); });
 
 // Some networks block WebSockets. Those phones send plain requests instead, and one request waits here for news.
 const pipes = new Map();
@@ -108,7 +121,7 @@ function pipe(id) {
   pipes.set(id, w); return w;
 }
 function plain(q, r) {
-  let b = ''; q.setEncoding('utf8'); q.on('data', d => { b += d; if (b.length > 24000) q.destroy(); });
+  let b = ''; q.setEncoding('utf8'); q.on('data', d => { b += d; if (b.length > 70000) q.destroy(); });
   q.on('end', () => {
     r.setHeader('Content-Type', 'application/json'); r.setHeader('Cache-Control', 'no-store'); const no = c => { r.statusCode = c; r.end('[]'); };
     let m; try { m = JSON.parse(b); } catch (e) { return no(400); } if (!m || !/^[0-9a-f]{32}$/.test(m.s)) return no(400);
@@ -119,7 +132,8 @@ function plain(q, r) {
 }
 setInterval(() => { const now = Date.now(); for (const w of [...pipes.values()]) { if (w.res && now - w.at > 15000) w.flush(); else if (!w.res && now - w.at > 12000) { w.close(); gone(w); } } }, 1000);
 
-setInterval(() => { const now = Date.now(); for (const [c, R] of rooms) { try { if (K.tick(R.s, now)) push(R); relay(R); } catch (e) { console.log('Closed a broken room:', e.message); rooms.delete(c); } if (now - R.at > 3 * 3600e3 || (![...R.keys.values()].some(x => x.w) && now - R.at > 20 * 60e3)) rooms.delete(c); } }, 100);
+setInterval(() => { const now = Date.now(); for (const [c, R] of rooms) { try { if (K.tick(R.s, now)) push(R); each(R, x => paper(R, x)); } catch (e) { console.log('Closed a broken room:', e.message); rooms.delete(c); } if (now - R.at > 3 * 3600e3 || (![...R.keys.values()].some(x => x.w) && now - R.at > 20 * 60e3)) rooms.delete(c); } }, 100);
 setInterval(() => { for (const w of [...wss.clients, ...pipes.values()]) w.n = w.k = 0; }, 5000);
-setInterval(() => { for (const w of wss.clients) { if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } }, 25000);
+setInterval(() => { for (const w of wss.clients) { if (!w.alive) { w.terminate(); continue; } w.alive = false; probe(w); } }, 25000);
+setInterval(() => { for (const R of rooms.values()) if (R.s.phase === 'race') each(R, x => { if (!x.w.asked) probe(x.w); }); }, 4000);
 server.listen(process.env.PORT || 3000, () => console.log('Knotted Games is on port ' + (process.env.PORT || 3000)));

@@ -28,18 +28,9 @@ function caseres(v) {
   return page(v, duo(`<div class="solo stay">${spot({ id: 'who', av: p.av }, 'data-win')}</div><h2 class="big">${t(c ? 'gotcha' : 'away', { n: esc(p.name) })}</h2><p class="lead">${t('wasfaker', { n: esc(p.name) })}${R.tangled ? ` ${t('wastangled', { n: nm(v, R.tangled) })} ${tr(R.decoy)}` : ''}</p>`, rows(v, q => v.pass || !R.votes[q.id] ? '' : '→ ' + nm(v, R.votes[q.id]))), nextBtn(v, 'nextcase'));
 }
 
-// ---------- the end ----------
-function over(v) {
-  const ps = v.players.slice().sort((a, b) => b.score - a.score), top = ps[0].score, w = ps.filter(p => p.score === top), tm = v.teams, sep = li() ? '、' : ' & ', chips = v.set.game === 'poker';
-  const head = tm ? (tm[0] === tm[1] ? t('tie') : t('teamwin', { n: t(tm[0] > tm[1] ? 'red' : 'blue') })) : (w.length > 1 && w.length === ps.length) || (w.length > 3 && v.set.game !== 'gomoku') || !top ? t('tie') : t('winner', { n: w.map(p => esc(p.name)).join(sep) }).replace(w.length > 1 && !li() ? 'wins' : '#', 'win');
-  const best = p => top && (tm ? tm[0] !== tm[1] && p.team === (tm[0] > tm[1] ? 0 : 1) : p.score === top);
-  return `<div class="col end"><header class="bar">${ib('menu', 'menu', t('menu'))}<span class="sp"></span>${v.games > 1 ? txt('tonight', t('tonight')) : ''}</header><div class="main"><h1 class="big">${head}</h1>${tm ? `<div class="sides">${[0, 1].map(i => `<div><b>${tm[i]}</b>${t(i ? 'blue' : 'red')}</div>`).join('')}</div>` : ''}
-    ${hangs(inRows(ps, U.mode === 'tv' ? 10 : 5), (p, on) => `<div class="one ${best(p) ? 'win' : ''}" style="--d:${top ? Math.round(p.score / top * 100) / 100 : 0}">${spot(p, `${on} data-knots="${chips ? Math.round(p.score / 200) : p.score}" ${best(p) ? 'data-win' : ''}`)}<b>${chips ? amount(p.score) : p.score}</b><span>${esc(p.name)}</span></div>`)}</div>
-    <div class="foot">${boss(v) ? btn('start', t('again')) + btn('lobby', t('change'), 'alt') : `<p class="note">${t('wait_start', { n: nm(v, v.lead) })}</p>`}</div></div>`;
-}
 const passTo = (v, id) => page(v, `<div class="solo stay" style="height:min(17rem,38vh)">${spot(pl(v, id))}</div><p class="lead">${t('passto')}</p><h2 class="big">${nm(v, id)}</h2><p class="lead">${t('noPeek')}</p>`, btn('iam', t('iam', { n: nm(v, id) }), '', `data-v="${id}"`));
 
-const SCREEN = { lobby, guess, bet, final, reveal, finalreveal: finalReveal, hunch, clue, debate, vote, slip, caseres, over };
+const SCREEN = { lobby, guess, bet, final, reveal, finalreveal: finalReveal, hunch, clue, debate, vote, slip, caseres };
 const SECRET = ['guess', 'final', 'hunch', 'clue', 'word'];
 
 // On a shared phone, decide whose turn it is to hold it.
@@ -48,7 +39,7 @@ function localView() {
   if (hs.length === 1) { U.actor = hs[0].id; const v = see(hs[0].id); return [v, SCREEN[s.phase](v), hs[0].id]; }
   const pend = K.pending(s).filter(i => hs.some(h => h.id === i));
   if (s.phase === 'bet' && pend.length) { const v = see(null); return [v, tableBet(v), 'table']; }
-  if (s.phase === 'stone') { U.actor = pend[0] || null; const v = see(U.actor); return [v, SCREEN.stone(v), '']; } // everyone can see the board, so the phone is not passed around
+  if (['stone', 'ctap'].includes(s.phase)) { U.actor = pend[0] || null; const v = see(U.actor); return [v, SCREEN[s.phase](v), '']; } // everyone can see the board, so the phone is not passed around
   if (s.phase === 'draw') { const v = see(s.R.artist); return [v, SCREEN.draw(v), '']; }
   if (SECRET.includes(s.phase) && pend.length) {
     if (pend.includes(U.who)) { U.actor = U.who; const v = see(U.who); return [v, SCREEN[s.phase](v), U.who]; }
@@ -59,17 +50,17 @@ function localView() {
 
 // ---------- putting a screen on the stage ----------
 // The wool of every game. The blanket behind the game and its patch on the shelf have the same color.
-const TINT = { home: '#F9D8B8', draw: '#FAE4AC', poker: '#C5DCB8', hue: '#F4E9D8', race: '#FBD48C', gomoku: '#D8E1B4', mid: '#F8CDBD', bet: '#F6C5B5', closest: '#C6DAE8', survey: '#CFDEBC', untangle: '#F7D798', math: '#E0D0E8' };
+const TINT = { home: '#F9D8B8', draw: '#FAE4AC', relay: '#F9D3C4', poker: '#C5DCB8', hue: '#F4E9D8', race: '#FBD48C', gomoku: '#D8E1B4', mid: '#F8CDBD', bet: '#F6C5B5', closest: '#C6DAE8', survey: '#CFDEBC', untangle: '#F7D798', math: '#E0D0E8' };
 const LIGHT = { home: [1, .2], lobby: [1, .26], pass: [.94, .16], over: [1.06, .2], reveal: [1.03, .22], caseres: [1.03, .22] }; // how bright it is, and how high the window light falls
-const SAME = { drawn: 'draw', five: 'stone', raced: 'race', showdown: 'bets' }; // these follow in the same scene, so the board stays where it is
+const SAME = { drawn: 'draw', five: 'stone', raced: 'race', showdown: 'bets', cshow: 'ctap' }; // these follow in the same scene, so the board stays where it is
 function make() {
   let v = null, html, who = ''; if (U.mode === 'home') html = home(); else if (U.mode === 'local') [v, html, who] = localView(); else { v = U.v; if (!v) return null; html = SCREEN[v.phase](v); }
-  const ph = v ? v.phase : 'home', scene = SAME[ph] || ph, key = v ? [U.mode, scene, scene === 'race' ? '' : v.n, v.R && v.R.clue, v.games, ['draw', 'stone'].includes(scene) ? '' : who].join() : 'home'; return [v, html, who, ph, scene, key];
+  const ph = v ? v.phase : 'home', scene = SAME[ph] || ph, key = v ? [U.mode, scene, scene === 'race' ? '' : v.n, v.R && v.R.clue, v.games, ['draw', 'stone', 'ctap'].includes(scene) ? '' : who].join() : 'home'; return [v, html, who, ph, scene, key];
 }
 function render() {
   turnPage(); let m = make(); if (!m) return; if (m[5] !== lastKey && Object.keys(U.d).length) { U.d = {}; m = make(); } // a half-finished answer never slips into the next question
-  const [v, html, who, ph, , key] = m, root = document.documentElement, mood = v ? v.set.game : 'home';
-  root.lang = li() ? 'zh' : 'en'; root.classList.toggle('tv', U.mode === 'tv'); root.style.setProperty('--gel', TINT[mood]); inkSync(v); raceSync(v); stoneSync(v); pokerSync(v);
+  const [v, html, who, ph, , key] = m, root = document.documentElement, mood = !v || ['standing', 'champion'].includes(ph) ? 'home' : v.set.game;
+  root.lang = li() ? 'zh' : 'en'; root.classList.toggle('tv', U.mode === 'tv'); root.style.setProperty('--gel', TINT[mood]); inkSync(v); raceSync(v); stoneSync(v); pokerSync(v); hueSync(v); feelSync(v);
   if (html !== last) {
     last = html; const fresh = key !== lastKey, box = document.createElement('div'); box.innerHTML = html;
     if (fresh) {
@@ -79,14 +70,14 @@ function render() {
     } else { const n = box.firstElementChild, o = app.firstElementChild; if (o.classList.contains('in')) n.classList.add('in'); morph(o, n); }
     lastKey = key;
   }
-  yarn(v); fuse(); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph] || [1, .24]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
+  yarn(v); fuse(); quiltSync(v); artSync(v); fitBoard(v); if (window.STAGE) { const l = LIGHT[who.startsWith('pass') ? 'pass' : ph] || [1, .24]; STAGE.mood(mood, l[0], [0, l[1]]); STAGE.sync(); }
 }
 // The right sound for a new screen, and the name of the game before its first round.
 let lastPhase = '';
 function hear(v, ph, who) {
   const from = lastPhase; lastPhase = ph; if (!v || !from) return;
-  if (v.n === 1 && ['lobby', 'over'].includes(from) && !['lobby', 'over'].includes(ph)) { const c = $('#card'); c.innerHTML = `<b>${t('g_' + v.set.game)}</b><span>${t('d_' + v.set.game)}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
-  if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'cshow') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (ph === 'finalreveal') play('land'); else if (ph === 'debate') play('sus'); else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (ph !== 'over') play('swish');
+  if (v.n === 1 && ['lobby', 'over', 'standing', 'champion'].includes(from) && !['lobby', 'over', 'standing', 'champion'].includes(ph)) { const c = $('#card'); c.innerHTML = `<b>${t('g_' + v.set.game)}</b><span>${v.set.game === 'race' && v.set.mode !== 'classic' ? t('m_' + v.set.mode) + (li() ? '：' : ': ') + t('d_race_' + v.set.mode) : t('d_' + v.set.game)}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
+  if (['over', 'champion'].includes(ph) && !window.STAGE) play('win'); if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'standing' || ph === 'voted') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (ph === 'finalreveal') play('land'); else if (ph === 'debate') play('sus'); else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (!['over', 'champion'].includes(ph)) play('swish');
 }
 function countUp() {
   const e = $('[data-count]', app); if (!e || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -102,14 +93,29 @@ const K_pend = v => U.mode === 'local' ? K.pending(L.s) : v.pend;
 let beat = 0;
 function fuse() {
   const f = $('[data-fuse]', app), v = U.mode === 'local' ? L && L.s : U.v; if (!f || !v || !v.span) return; const ms = end - performance.now(); f.style.width = Math.max(0, Math.min(1, ms / v.span)) * 100 + '%'; f.parentNode.classList.toggle('end', ms < 6000);
-  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && v.phase !== 'showdown') play('tick'); beat = s;
-  if (ms < 500 && ms > -650 && U.mode !== 'tv') { const b = U.d.at ? 'locktap' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (b && (b === 'lockn' || ms < 150) && $(`[data-a=${b}]`, app) && K_pend(v).includes(me)) { A[b](); render(); } } // time is up: what you had chosen still counts
+  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && v.phase !== 'showdown') { play('tick'); if (s <= 3) buzz(8); } beat = s;
+  if (ms < 500 && ms > -650 && U.mode !== 'tv') { // time is up: what you had chosen still counts. A token in Color Clues is different: only its button places it
+    const say = v.phase === 'link' && $('#say', app), b = say && say.value.trim() ? 'form' : U.d.bv ? 'sendvotes' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (!b || !(b === 'lockn' || ms < 150) || !K_pend(v).includes(me)) return;
+    if (b === 'form') say.form.requestSubmit(); else if ($(`[data-a=${b}]`, app)) { A[b](); render(); }
+  }
 }
+// Sounds and small shakes for whatever happens on the color board.
+const HUE = { n: -1, turn: null };
+function hueSync(v) {
+  if (!v || !['cclue', 'ctap', 'cshow'].includes(v.phase)) { HUE.n = -1; HUE.turn = null; return; } const R = v.R, n = R.tok.length, my = v.phase === 'ctap' && R.turn === v.me && !!v.me && !v.pass; if (HUE.n >= 0 && n > HUE.n) { play('stone', 1); buzz(10); }
+  if (v.phase === 'cshow' && HUE.ph && HUE.ph !== 'cshow') setTimeout(() => { play('land'); buzz(25); if (R.tok.some(k => k.n === 3) && window.STAGE) STAGE.burst(); }, 1900); if (my && HUE.turn !== R.turn) { setTimeout(() => play('pass'), 220); buzz(30); } HUE.n = n; HUE.turn = R.turn; HUE.ph = v.phase;
+}
+// Your own points: a small sound whenever they go up in the middle of a round.
+const SCORE = { id: null, n: 0 };
+function feelSync(v) { const me = v && v.me && v.players.find(p => p.id === v.me), n = me ? me.score : 0; if (me && SCORE.id === v.me && n > SCORE.n && ['draw', 'race', 'raced', 'reveal', 'cshow', 'wshow'].includes(v.phase)) setTimeout(() => { play('point'); buzz(8); }, v.phase === 'draw' ? 260 : 700); SCORE.id = me ? v.me : null; SCORE.n = n; }
+// The dots of the brush sizes show the real size on this screen, so they need to know how wide the board is.
+function fitBoard(v) { const b = $('.board', app), w = b ? b.offsetWidth : 0; if (b && INK.r && !window.STAGE) plainBoard.end(); // the simple look paints its board again when the frame around it is new
+  if (b && Math.abs(w - INK.px) > 3) { INK.px = w; if (INK.mine) { last = ''; render(); } } if (v && v.phase === 'rshow') { const m = $('.main', app), n = v.n + '.' + v.R.links.length; if (m && m.dataset.n !== n) { m.dataset.n = n; const go = () => m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); go(); setTimeout(go, 350); } } }
 // The page can be turned on its side by hand, for phones that do not turn by themselves.
 function turnPage() {
   const v = U.mode === 'local' ? L && L.s : U.v, c = document.documentElement.classList, flat_ = innerWidth > innerHeight && innerHeight < 520 && innerWidth > Math.min(screen.width, screen.height) * 1.2 && U.mode !== 'tv'; if (U.side && (!v || flat_ || v.set.game !== 'hue')) U.side = false; // an open keyboard also makes the window low, so the width decides
-  const on = !!U.side && ['ctap', 'cshow'].includes(v.phase) && sheet.hidden && !(U.mode === 'local' && v.phase === 'ctap' && people().length > 1 && !K.pending(L.s).includes(U.who)); // the screen for passing the phone is upright
-  c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style, h = vv ? vv.height : innerHeight; s.setProperty('--aw', (on ? h : innerWidth) + 'px'); s.setProperty('--ah', (on ? innerWidth : h) + 'px');
+  const on = !!U.side && ['ctap', 'cshow'].includes(v.phase) && sheet.hidden && !TALK.open;
+  c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style, h = vv ? vv.height : innerHeight; s.setProperty('--aw', (on ? h : innerWidth - TALK.w) + 'px'); s.setProperty('--ah', (on ? innerWidth : h - TALK.h) + 'px');
 }
 function toast(m, a) {
   const stays = m === t('waking') || m === t('lost'), same = a == null && [...toastBox.children].find(e => e.textContent === m); if (same) { if (stays) return; same.remove(); } // never the same message twice

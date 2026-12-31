@@ -35,7 +35,7 @@ const R = 10; // sides of the tube
 // A tube that can grow. Points are [x, y, z]. The three strands are real bumps, so the edge is not a straight line.
 export class Cord {
   constructor(max, radius, color, lay = 5.2, dye) { // dye: colors that run into each other from one end to the other
-    this.max = max; this.r = radius; this.lay = lay * radius; this.n = 0;
+    this.max = max; this.r = radius; this.lay = lay * radius; this.n = 0; this.flat = 1; // below 1 the cord is pressed flat
     const g = this.geo = new THREE.BufferGeometry(), V = max * (R + 1), idx = new Uint32Array((max - 1) * R * 6);
     for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new THREE.BufferAttribute(new Float32Array(V * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     for (let i = 0, o = 0; i < max - 1; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx[o++] = a; idx[o++] = a + 1; idx[o++] = b; idx[o++] = b; idx[o++] = a + 1; idx[o++] = b + 1; }
@@ -53,7 +53,7 @@ export class Cord {
       const nx = by * tz - bz * ty, ny = bz * tx - bx * tz, nz = bx * ty - by * tx, e = Math.min(i, n - 1 - i), k = e < taper ? Math.sqrt((e + .35) / (taper + .35)) : 1;
       for (let j = 0; j <= R; j++) {
         const th = j / R, c = Math.cos(th * 2 * Math.PI), d = Math.sin(th * 2 * Math.PI), q = ((3 * th + s / this.lay) % 1) * 2 - 1, r = this.r * k * (.84 + .2 * Math.sqrt(Math.max(0, 1 - q * q))), o = i * (R + 1) + j, x = nx * c + bx * d, y = ny * c + by * d, z = nz * c + bz * d;
-        P.setXYZ(o, p[0] + x * r, p[1] + y * r, p[2] + z * r); N.setXYZ(o, x, y, z); U.setXY(o, s / this.lay, th);
+        P.setXYZ(o, p[0] + x * r, p[1] + y * r, p[2] + z * r * this.flat); if (this.flat < .1) N.setXYZ(o, 0, 0, 1); else N.setXYZ(o, x, y, z); U.setXY(o, s / this.lay, th);
       }
     }
     P.needsUpdate = N.needsUpdate = U.needsUpdate = true; this.show(0, n); return this;
@@ -101,9 +101,10 @@ export class Panel {
     if (!r || !r.w) { if (this.on) { this.on = false; this.out = 0; } return; }
     if (!this.built) this.build(); this.size = r.w; this.x = r.wx(r.cx); this.to = r.wy(r.cy); if (!this.on) { this.on = true; if (!this.g.visible) { this.y = this.to + r.w * 1.6 + 200; this.v = 0; this.vt = .5; } this.g.visible = true; }
   }
+  gone() { this.wipe(); } // out of sight
   move(dt) { // true while it moves
     let busy = false; if (this.on) { this.v += ((this.to - this.y) * 88 - this.v * 12.5) * dt; this.y += this.v * dt; this.vt += (-30 * this.tilt - 2.6 * this.vt) * dt; this.tilt += this.vt * dt; if (Math.abs(this.to - this.y) + Math.abs(this.v) > .08 || Math.abs(this.tilt) + Math.abs(this.vt) > .0006) busy = true; else { this.y = this.to; this.v = this.tilt = this.vt = 0; } }
-    else if (this.g.visible) { this.out += dt; this.y += this.out * 5200 * dt; busy = true; if (this.out > .75) { this.g.visible = false; this.wipe(); } }
+    else if (this.g.visible) { this.out += dt; this.y += this.out * 5200 * dt; busy = true; if (this.out > .75) { this.g.visible = false; this.gone(); } }
     this.g.position.set(this.x || 0, this.y, 0); this.g.scale.setScalar(this.size / 1000); this.g.rotation.z = this.tilt * .05; this.g.rotation.x = Math.max(-.3, Math.min(.3, -this.v * .00022)); return busy;
   }
 }
