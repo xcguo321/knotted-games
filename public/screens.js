@@ -15,7 +15,7 @@ const duo = (a, b) => U.mode === 'tv' && b ? `<div class="duo"><div>${a}</div><d
 const nextBtn = (v, k = 'next') => boss(v) ? btn('next', v.n >= (v.total || v.set.rounds) && k !== 'nextclue' ? t('results') : t(k)) : `<p class="note">${t('waiting')} ${nm(v, v.lead)}</p>`;
 // Everyone we are waiting for is bright. The rest have already answered.
 const waits = (v, ids) => `<div class="faces">${(ids || here(v).map(p => p.id)).map(i => `<div class="${v.pend.includes(i) ? '' : 'dim'}">${pic(pl(v, i).av, 3.4)}<span>${nm(v, i)}</span></div>`).join('')}</div>`;
-const waitFoot = v => (U.mode === 'net' ? `<div class="shouts">${T.rx[li()].map((x, i) => txt('react', x, `data-v="${i}"`)).join('')}</div>` : '') + (boss(v) && U.mode !== 'local' ? txt('next', t('skip')) : '');
+const waitFoot = v => (U.mode === 'net' ? `<div class="shouts">${T.rx[li()].map((x, i) => i < 2 && !['bet', 'closest', 'survey'].includes(v.set.game) ? '' : txt('react', x, `data-v="${i}"`)).join('')}</div>` : '') + (boss(v) && U.mode !== 'local' ? txt('next', t('skip')) : '');
 const wait = (v, top, ids) => page(v, top + `<p class="lead">${t('waiting')}</p>` + waits(v, ids), waitFoot(v));
 const ask = (q, sm) => `<h2 class="q ${sm ? 'sm' : ''}">${tr(q)}${U.mode === 'tv' ? `<small>${q[1 - li()]}</small>` : ''}</h2>`;
 const seg = (a, list, cur, f, more = '') => `<div class="seg" role="group">${list.map(x => `<button class="${x === cur ? 'on' : ''}" data-a="${a}" ${more} data-v='${JSON.stringify(x)}' aria-pressed="${x === cur}">${f(x)}</button>`).join('')}</div>`;
