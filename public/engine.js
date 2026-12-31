@@ -20,10 +20,10 @@
   const create = o => ({
     code: o.code || '', local: !!o.local, pass: false, phase: 'lobby', players: [], lead: null,
     set: { game: 'bet', rounds: 5, timer: o.local ? 0 : 30, topic: 'all', teams: false },
-    used: o.used || [], n: 0, games: 0, R: null, dl: 0, span: 0
+    used: o.used || [], n: 0, games: 0, R: null, dl: 0, span: 0, ver: 2, log: [], logN: 0, stats: {}, plan: null, tour: null
   });
   const P = (s, id) => s.players.find(p => p.id === id);
-  const live = s => s.players.filter(p => p.bot || p.on);
+  const live = s => s.players.filter(p => (p.bot || p.on) && !p.sit); // sit: only watching
   const humans = s => s.players.filter(p => !p.bot);
 
   function join(s, o) {
@@ -48,18 +48,22 @@
   function online(s, id, on) {
     const p = P(s, id); if (!p) return;
     p.on = on;
-    if (!on && s.lead === id) { const h = humans(s).find(x => x.on); if (h) s.lead = h.id; }
+    if (!on && s.lead === id) { const h = humans(s).find(x => x.on); if (h) { s.own = P(s, s.own) ? s.own : id; s.lead = h.id; } } // someone else can go on until the host is back
+    if (on && s.own === id) { s.lead = id; s.own = null; }
   }
 
   // Close enough to count as a direct hit, and near enough for a smaller prize.
   const tol = c => c.k === 'y' ? 3 : c.k === 'p' ? 2 : Math.floor(c.a * .04);
   const near = c => c.k === 'y' ? 10 : c.k === 'p' ? 6 : Math.max(1, Math.floor(c.a * .12));
 
+  // Something that has not come up yet. When everything has, start again with what came up longest ago, so nothing is back right away.
   function deal(s, list) {
     let left = list.filter(c => !s.used.includes(c.id));
-    if (!left.length) { const ids = list.map(c => c.id); s.used = s.used.filter(u => !ids.includes(u)); left = list; }
+    if (!left.length) { const ids = new Set(list.map(c => c.id)), was = s.used.filter(u => ids.has(u)), keep = new Set(was.slice(Math.ceil(was.length / 2))); s.used = s.used.filter(u => !ids.has(u) || keep.has(u)); left = list.filter(c => !keep.has(c.id)); }
     const c = pick(left); s.used.push(c.id); return c;
   }
+  // One list of messages for the whole room: chat, guesses and news. When there is a `to`, only those people get it.
+  const note = (s, m) => { s.log.push({ k: ++s.logN, ...m }); if (s.log.length > 150) s.log.shift(); };
   const setClock = (s, now, x) => { s.span = s.set.timer * 1000 * (x || 1); s.dl = s.span ? now + s.span : 0; };
   function go(s, phase, now, x) { s.phase = phase; s.dl = 0; s.span = 0; if (s.R) s.R.bt = {}; if (x) setClock(s, now, x); }
 
@@ -73,9 +77,9 @@
   }
   function next(s, now) {
     s.n++;
-    if (s.n > s.set.rounds) return over(s);
+    if (s.n > s.set.rounds) return over(s, now);
     const g = s.set.game, L = live(s);
-    if (!L.length) return over(s);
+    if (!L.length) return over(s, now);
     s.R = { bt: {}, pts: {} };
     if (g === 'untangle') {
       const opts = L.length > 1 ? L.filter(p => p.id !== s.lastFaker) : L;
@@ -209,12 +213,13 @@
     if (last) { give(s, R.faker, 'escape', 2); R.end = 'escaped'; return go(s, 'caseres'); }
     go(s, 'slip');
   }
-  function over(s) {
-    s.phase = 'over'; s.dl = 0; s.games++;
+  function over(s, now) {
+    s.phase = 'over'; s.dl = 0; s.span = 0; s.games++;
     const top = Math.max(0, ...s.players.map(p => p.score));
     s.players.forEach(p => { p.night += p.score; });
     if (s.set.teams) { const t = teams(s); if (t[0] !== t[1]) s.players.forEach(p => { if (p.team === (t[0] > t[1] ? 0 : 1)) p.wins++; }); }
     else if (top) s.players.forEach(p => { if (p.score === top) p.wins++; });
+    if (api.after) api.after(s, now);
   }
   // Teams are ranked by points per person, so three against two is still fair.
   const teams = s => [0, 1].map(t => { const m = s.players.filter(p => p.team === t); return m.length ? Math.round(m.reduce((a, p) => a + p.score, 0) / m.length * 10) / 10 : 0; });
@@ -277,7 +282,7 @@
       }
       case 'start': return boss && (s.phase === 'lobby' || s.phase === 'over') ? start(s, now) : { err: 'no' };
       case 'lobby': if (!boss || s.phase !== 'over') return { err: 'no' }; s.phase = 'lobby'; s.R = null; return { ok: true };
-      case 'end': if (!boss || s.phase === 'lobby' || s.phase === 'over') return { err: 'no' }; over(s); return { ok: true };
+      case 'end': if (!boss || s.phase === 'lobby' || s.phase === 'over') return { err: 'no' }; over(s, now); return { ok: true };
       default: return { err: 'no' };
     }
     if (!pending(s).length) advance(s, now);
@@ -338,7 +343,7 @@
     const v = {
       code: s.code, local: s.local, pass: s.pass, phase: ph, set: s.set, me, lead: s.lead, n: s.n, games: s.games,
       left: s.dl ? Math.max(0, s.dl - now) : 0, span: s.span, pend: pending(s), teams: s.set.teams ? teams(s) : null,
-      players: s.players.map(p => ({ id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, team: p.team, score: p.score, night: p.night, wins: p.wins, streak: p.streak }))
+      players: s.players.map(p => ({ id: p.id, name: p.name, av: p.av, bot: p.bot, on: p.on, team: p.team, score: p.score, night: p.night, wins: p.wins, streak: p.streak, sit: p.sit }))
     };
     if (!R || ph === 'lobby' || ph === 'over') return v;
     const o = v.R = {}, open = ph === 'reveal';
@@ -369,5 +374,6 @@
     return v;
   }
 
-  return { create, join, addBot, online, act, tick, view, pending, humans, live, teams, GAMES, TIMERS, MAX, AVATARS, chainAnswer };
+  const api = { create, join, addBot, online, act, tick, view, pending, humans, live, teams, deal, note, GAMES, TIMERS, MAX, AVATARS, chainAnswer };
+  return api;
 });
