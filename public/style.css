@@ -88,13 +88,15 @@ h1, h2, .big { font-weight: 900; line-height: 1.04; letter-spacing: -.012em; tex
 .flat :is(.hangs, .hero, .solo) .spot[data-toy] { background: linear-gradient(var(--berry), var(--berry)) 50% 0 / 3px calc(100% - 3.1rem) no-repeat; }
 .flat .end .one { min-height: 7rem; }
 .flat.wide .hangs .spot::before { font-size: 2.5rem; } .flat.wide .hangs .spot[data-toy] { background-size: 3px calc(100% - 2.2rem); } .flat.wide .end .one { min-height: 6rem; }
+/* Six or seven in a row on a narrow phone */
+@media (max-width: 430px) { .flat .hangs:has(> :nth-child(7)) .spot::before { font-size: 2.6rem; } .flat .hangs:has(> :nth-child(7)) .spot[data-toy] { background-size: 3px calc(100% - 2.3rem); } }
 
 /* Lobby */
 .code { display: block; margin: 0 auto; text-align: center; }
 .code b { display: block; font-size: 3.6rem; font-weight: 900; letter-spacing: .13em; margin-right: -.13em; line-height: 1; }
 .code small { color: var(--soft); font-size: 1rem; }
 .lobby .main { gap: .4rem; justify-content: space-between; }
-.cast { flex: 1; min-height: 9rem; display: flex; flex-direction: column; justify-content: center; }
+.cast { flex: 1; min-height: 9rem; display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
 .hangs { position: relative; display: flex; justify-content: center; flex: 1; min-height: 0; max-height: 15.5rem; }
 .r2 .hangs { max-height: 10rem; }
 .rope { position: absolute; left: 0; right: 0; top: .5rem; height: 0; }
