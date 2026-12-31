@@ -111,4 +111,8 @@ function turnPage() {
   const on = !!U.side && ['ctap', 'cshow'].includes(v.phase) && sheet.hidden && !(U.mode === 'local' && v.phase === 'ctap' && people().length > 1 && !K.pending(L.s).includes(U.who)); // the screen for passing the phone is upright
   c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style, h = vv ? vv.height : innerHeight; s.setProperty('--aw', (on ? h : innerWidth) + 'px'); s.setProperty('--ah', (on ? innerWidth : h) + 'px');
 }
-function toast(m, a) { const e = document.createElement('div'); e.innerHTML = a != null ? pic(a, 2.4) : ''; e.append(m); toastBox.append(e); while (toastBox.children.length > 3) toastBox.firstChild.remove(); setTimeout(() => e.remove(), 2700); }
+function toast(m, a) {
+  const stays = m === t('waking') || m === t('lost'), same = a == null && [...toastBox.children].find(e => e.textContent === m); if (same) { if (stays) return; same.remove(); } // never the same message twice
+  if (a == null) toastBox.querySelectorAll('.stays').forEach(e => e.remove()); const e = document.createElement('div'); e.innerHTML = a != null ? pic(a, 2.4) : ''; e.append(m); toastBox.append(e); while (toastBox.children.length > 3) toastBox.firstChild.remove();
+  if (!stays) return void setTimeout(() => e.remove(), 2700); e.className = 'stays'; const k = setInterval(() => { if (NET.want && !NET.in) return; clearInterval(k); e.remove(); }, 200); // as long as the phone is trying to connect
+}
