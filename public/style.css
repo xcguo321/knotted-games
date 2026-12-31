@@ -101,6 +101,7 @@ h1, h2, .big { font-weight: 900; line-height: 1.04; letter-spacing: -.012em; tex
 .r2 .hangs { max-height: 10rem; }
 .rope { position: absolute; left: 0; right: 0; top: .5rem; height: 0; }
 .one { flex: 0 1 6.4rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .1rem; font-weight: 700; line-height: 1.2; }
+.one, .hero, .solo { touch-action: none; } .end .one { touch-action: pan-y; } /* a finger can hold an animal and swing it, without the page taking over */
 .one .spot { flex: 1; min-height: 0; }
 .one span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .one small { font-size: .84rem; color: var(--soft); font-weight: 500; }
