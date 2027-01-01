@@ -40,5 +40,6 @@ const T = {
 const U = { mode: 'home', lang: mem.get('kg_lang') || (/^zh/i.test(navigator.language || '') ? 'zh' : 'en'), mute: !!mem.get('kg_mute'), still: !!mem.get(mem.get('kg_still') == null ? 'kg_mute' : 'kg_still'), both: !!mem.get('kg_both'), d: {}, who: null, v: null };
 let L = null, last = '', lastKey = '', end = 0;
 const li = () => U.lang === 'zh' ? 1 : 0;
-const t = (k, o) => { let s = T[k][li()]; for (const x in o) s = s.replace('{' + x + '}', o[x]); return s; };
+const ONLY1 = /1 (exact hit|bluff|chip|finger|message|place|player|point|time)s/; // one message, not one messages
+const t = (k, o) => { let s = T[k][li()]; for (const x in o) s = s.replace('{' + x + '}', () => o[x]); return o && o.n === 1 ? s.replace(ONLY1, (m, w) => '1 ' + w) : s; };
 const tr = a => a[li()];
