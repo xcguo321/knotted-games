@@ -18,7 +18,7 @@
   K.EMOJI = ['😂', '👏', '😮', '❤️', '🔥', '🤔', '🎉', '👀']; const LONG = 140, BURST = 6, SPAN = 5000;
   K.chat = (s, id, m, now) => {
     const voice = K.voice(s, id), text = typeof m.x === 'string'; if (voice === 'none') return { err: 'pause' }; if (text && voice === 'guess') return K.act(s, id, { t: 'say', x: m.x, q: m.q }, now);
-    const x = text ? m.x.split(' ').filter(Boolean).join(' ').slice(0, LONG) : '', emoji = !text && Number.isInteger(m.e) && !!K.EMOJI[m.e], phrase = !text && Number.isInteger(m.p) && m.p >= 0 && m.p < 6;
+    const x = text ? m.x.split(' ').filter(Boolean).join(' ').slice(0, LONG) : '', emoji = !text && Number.isInteger(m.e) && !!K.EMOJI[m.e], phrase = !text && Number.isInteger(m.p) && m.p >= 0 && m.p < 7;
     if (text ? !x : !emoji && !phrase) return { err: 'no' }; if (text && voice !== 'free') return { err: 'quiet' };
     if (text && ['rplace', 'rtalk'].includes(s.phase) && s.R.deal[id] && K.tellsRank(x)) return { err: 'rank' }; if (text && K.tellsTask(s, id, x)) return { err: 'task' }; // only the person who wrote it is told
     const g = s.talk[id] = s.talk[id] || { at: [], seen: [] }; if (m.q != null && g.seen.includes(m.q)) return { ok: true, again: true }; // the same message arrived twice
@@ -47,7 +47,7 @@
   function crown(s) { const T = s.tour; T.done = true; T.i = Math.min(T.i, T.ev.length); T.place = places(T.ids, i => T.pts[i]); s.set.teams = T.teams; s.phase = 'champion'; s.R = null; s.dl = s.span = 0; return { ok: true }; }
   // A finished game is counted exactly once, right when it ends. Its own points stay apart from the tournament points.
   K.after = s => {
-    const T = s.tour; if (!T || T.done || T.res.length > T.i) return; const g = T.ev[T.i], r = { g, mode: g === 'race' ? s.set.mode : null, score: {}, place: {}, got: {}, was: places(T.ids, i => T.pts[i]), now: {} };
+    const T = s.tour; if (!T || T.done || T.res.length > T.i) return; const g = T.ev[T.i], r = { g, mode: g === 'race' ? s.set.mode : g === 'bet' && s.pile ? 'cards' : null, score: {}, place: {}, got: {}, was: places(T.ids, i => T.pts[i]), now: {} };
     if (!FUN.includes(g)) {
       const field = T.ids.filter(i => P(s, i) && T.in.includes(i)), val = i => { const n = P(s, i).score; return g !== 'poker' ? n : n > 0 ? 1e6 + n : s.bust[i] || 0; }; r.place = places(field, val); // in poker, whoever ran out of chips later is ahead
       for (const i of field) { r.score[i] = P(s, i).score; r.got[i] = prize(r.place[i]); T.pts[i] += r.got[i]; }
