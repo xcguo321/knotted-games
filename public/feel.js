@@ -40,7 +40,7 @@ function audio() {
     for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { l += ((Math.random() * 2 - 1) - l) * .38; d[i] = l * Math.pow(1 - i / n, 3.2); } }
     v.buffer = b; w.gain.value = .42; out.gain.value = 1.2; out.connect(c); out.connect(v).connect(w).connect(c); c.connect(ac.destination);
   }
-  if (ac.state === 'suspended') ac.resume(); return ac.currentTime;
+  if (ac.state !== 'running') ac.resume(); return ac.currentTime;
 }
 // One plucked string: a burst of noise that runs around a loop as long as the note.
 function string(f) {
