@@ -16,7 +16,11 @@
   const reach = K.reach = (s, id, a, m) => {
     const p = P(roll(s), id); if (!p) return 'no'; if (a !== 'team') return s.players.filter(x => x.id !== id && !x.bot && !x.left).map(x => x.id); if (m !== p.mem) return 'newteam'; if (!side(s, id)) return 'noteam'; const l = mates(s, id); return l.length ? l : 'alone';
   };
-  K.ears = (s, id, a, m) => K.voice(s, id) === 'free' ? reach(s, id, a, m) : 'quiet'; // speaking is allowed whenever writing anything is
+  // Sound needs far more data than all the rest, so the microphones only work while a result is on the screen. This is the name of that stretch of time, and '' while a round is being played and in the lobby.
+  // Every result is a stretch of its own. It ends with the countdown of the result, or when the host goes on. Then all microphones go off, and for the next one everybody has to tap again.
+  const RESULTS = ['reveal', 'slip', 'caseres', 'wshow', 'five', 'drawn', 'voted', 'cshow', 'raced', 'showdown', 'rshow', 'rflip', 'smiss', 'sres', 'pshow', 'tshow', 'lshow', 'gend', 'standing', 'champion', 'over'];
+  K.mics = s => { const R = s.R || {}; return RESULTS.includes(s.phase) ? [s.games, s.n, R.k || R.clue || 0, s.phase].join('.') : ''; };
+  K.ears = (s, id, a, m) => K.mics(s) && K.voice(s, id) === 'free' ? reach(s, id, a, m) : 'quiet';
 
   // ---------- chat ----------
   // What someone may say right now. free: anything. guess: every text is checked like a guess. emoji: only reactions, because this person knows a secret of the running round.
@@ -94,7 +98,7 @@
   K.pending = s => EXTRA.includes(s.phase) ? [] : old.pending(s);
   K.tick = (s, now) => { if (EXTRA.includes(s.phase)) return false; const T = s.tour; if (T && !T.done) for (const p of K.live(s)) if (!T.in.includes(p.id)) T.in.push(p.id); return old.tick(s, now); };
   K.view = (s, id, now) => {
-    const ph = s.phase, T = s.tour; if (EXTRA.includes(ph)) s.phase = 'over'; const v = old.view(s, id, now); s.phase = v.phase = ph; if (EXTRA.includes(ph)) v.pend = []; v.voice = K.voice(s, id); const k = side(roll(s), id); if (k != null) Object.assign(v, { side: k, sort: K.sort(s), mem: (P(s, id) || {}).mem, mates: mates(s, id) }); if (s.plan) v.plan = s.plan;
+    const ph = s.phase, T = s.tour; if (EXTRA.includes(ph)) s.phase = 'over'; const v = old.view(s, id, now); s.phase = v.phase = ph; if (EXTRA.includes(ph)) v.pend = []; v.voice = K.voice(s, id); v.mics = K.mics(s); const k = side(roll(s), id); if (k != null) Object.assign(v, { side: k, sort: K.sort(s), mem: (P(s, id) || {}).mem, mates: mates(s, id) }); if (s.plan) v.plan = s.plan;
     if (T) v.tour = { i: T.i, ev: T.ev, done: T.done, ids: T.ids, ...(EXTRA.includes(ph) ? { pts: T.pts, res: T.res, place: T.place } : {}) };
     if (ph === 'champion' || (ph === 'over' && !T)) v.awards = K.awards(s); if (['over', 'standing'].includes(ph) && s.last && s.last.g === s.set.game) v.last = s.last; return v;
   };
