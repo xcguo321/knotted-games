@@ -16,11 +16,11 @@
   const missing = (s, ids, has) => ids.filter(i => !has(i) && here(s, i));
   // Settings that only some games have.
   const OPTS = { talk: ['en', 'zh'], where: ['room', 'apart'], topic2: ['all', ...Object.keys(B.TOPICS)], deck: ['quiz', 'cards'] };
-  K.OPTS = OPTS; K.most = g => (K.GAMES[g] || {}).max || 10;
+  K.OPTS = OPTS; K.most = (g, s) => s && K.crews(s) ? K.MAX : (K.GAMES[g] || {}).max || 10;
   K.act = (s, id, a, now) => {
     const boss = id === 'table' || id === s.lead; if (!a || typeof a !== 'object') return { err: 'no' };
     if (a.t === 'set' && OPTS[a.k]) { if (!boss || s.phase !== 'lobby' || !OPTS[a.k].includes(a.v)) return { err: 'no' }; s.set[a.k] = a.v; return { ok: true }; }
-    if (a.t === 'start' && boss && ['lobby', 'over'].includes(s.phase)) { const g = s.set.game, n = K.most(g); if (K.live(s).length > n) return { err: 'many', n }; if (K.GAMES[g].rooms && s.local) return { err: 'rooms' }; }
+    if (a.t === 'start' && boss && ['lobby', 'over'].includes(s.phase)) { const g = s.set.game, n = K.most(g, s); if (K.live(s).length > n) return { err: 'many', n }; if (K.GAMES[g].rooms && s.local) return { err: 'rooms' }; }
     return old.act(s, id, a, now);
   };
 
