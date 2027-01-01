@@ -222,31 +222,6 @@ How well do you sleep on a plane?|你在飞机上睡得有多香？|2
 How many people here could you beat at arm wrestling?|掰手腕，在场的人你能赢几个？|2
 How spicy do you like your food?|你能吃多辣？|3
 How good are you at parallel parking?|你侧方停车的水平怎么样？|2
-`,
-    // The last round: the question for everyone else, the question for the Faker, and what bots write for each. Without bots every pair can come up.
-    pairs = `
-What’s something you would bring to a first date?|第一次约会，你会带什么？|What’s something you would bring on a day hike?|去爬一天山，你会带什么？|flowers^鲜花~mints^薄荷糖~a good story^一个好故事|water^水~snacks^零食~sunscreen^防晒霜
-Name a reason to get up at five in the morning.|说一个早上五点起床的理由。|Name a reason to stay up until five in the morning.|说一个熬到早上五点的理由。|an early flight^赶早班飞机~fishing^去钓鱼~the sunrise^看日出|one more episode^再看一集~a party^聚会~homework^赶作业
-What do you never want to find in your hotel room?|你最不想在酒店房间里发现什么？|What do you always hope to find in your hotel room?|你总希望酒店房间里有什么？|a spider^蜘蛛~someone else’s socks^别人的袜子~another guest^另一位客人|a bathtub^浴缸~free snacks^免费零食~a big window^大窗户
-What would you say to calm down a nervous pilot?|你会说什么来安抚紧张的飞行员？|What would you say to calm down a nervous dog?|你会说什么来安抚紧张的狗？|You can do this^你可以的~Take a deep breath^深呼吸~Nobody is watching^没人在看|It’s okay^没事的~Good boy^好乖~Want a treat?^要吃零食吗？
-What’s the worst thing to drop in an elevator?|在电梯里掉了什么最糟糕？|What’s the worst thing to drop in the ocean?|在海里掉了什么最糟糕？|a jar of honey^一罐蜂蜜~a box of eggs^一盒鸡蛋~hot soup^一碗热汤|my phone^手机~my keys^钥匙~a wedding ring^婚戒
-What should a superhero never wear?|超级英雄绝对不能穿什么？|What should a chef never wear?|厨师绝对不能穿什么？|high heels^高跟鞋~a bathrobe^浴袍~a name tag^名牌|sandals^凉鞋~white gloves^白手套~a long scarf^长围巾
-Name something you would hide from your roommate.|说一样你会藏起来不让室友看见的东西。|Name something you would hide from a toddler.|说一样你会藏起来不让小孩碰的东西。|chocolate^巧克力~my diary^日记~the good shampoo^好用的洗发水|scissors^剪刀~markers^马克笔~my laptop^笔记本电脑
-What’s the first thing you do after winning the lottery?|中了彩票，你做的第一件事是什么？|What’s the first thing you do after a long flight?|坐完长途飞机，你做的第一件事是什么？|call my mom^给我妈打电话~quit my job^辞职~scream^尖叫|take a shower^洗澡~sleep^睡觉~stretch^伸懒腰
-What sound do you not want to hear at night?|半夜你最不想听到什么声音？|What sound do you not want to hear from your car?|你最不想听到自己的车发出什么声音？|a mosquito^蚊子~footsteps^脚步声~my alarm^闹钟|a loud bang^砰的一声~squeaky brakes^刹车吱吱响~rattling^咔咔响
-What makes someone a great wedding guest?|怎样才算一位好的婚礼宾客？|What makes someone a great houseguest?|怎样才算一位好的借宿客人？|dances first^第一个跳舞~arrives on time^准时到~gives a nice gift^送好礼物|makes the bed^会铺床~leaves on time^按时离开~brings snacks^带零食来
-What would you name a boat?|你会给一艘船起什么名字？|What would you name a cat?|你会给一只猫起什么名字？
-What do you say when a stranger calls?|接到陌生来电，你会说什么？|What do you say when you meet a celebrity?|遇到明星，你会说什么？
-What could you talk about for an hour?|什么话题你能不停地讲一小时？|What could you listen to for an hour?|什么东西你能不停地听一小时？
-Name a food that is hard to eat politely.|说一种很难吃得优雅的食物。|Name a food that is hard to cook.|说一种很难做的食物。
-What would you do with an extra hour every day?|每天多出一小时，你会用来做什么？|What would you do with an extra room at home?|家里多出一个房间，你会用来做什么？
-What should you never say in a job interview?|面试时绝对不该说什么？|What should you never say on a roller coaster?|坐过山车时绝对不该说什么？
-Name something people always lose.|说一样大家总是弄丢的东西。|Name something people always borrow.|说一样大家总是借来借去的东西。
-What would a robot find strange about people?|机器人会觉得人类哪里奇怪？|What would a cat find strange about people?|猫会觉得人类哪里奇怪？
-What’s the best excuse for being late to a wedding?|参加婚礼迟到，最好的借口是什么？|What’s the best excuse for leaving a party early?|提前离开聚会，最好的借口是什么？
-Describe your cooking in three words.|用三个词形容你的厨艺。|Describe your driving in three words.|用三个词形容你的车技。
-What would you put on a giant billboard?|你会在巨型广告牌上写什么？|What would you write on a birthday cake?|你会在生日蛋糕上写什么？
-What do you do when the power goes out?|停电了，你会干什么？|What do you do when the internet goes out?|断网了，你会干什么？
 `;
 
   // Punchline Duel: the round (1 awkward everyday life, 2 wildly inconvenient, 3 delightfully impossible), the prompt in both languages, then four jokes in English and four in Chinese.
@@ -293,5 +268,5 @@ What do you do when the power goes out?|停电了，你会干什么？|What do y
 `;
 
   const lines = s => s.trim().split(String.fromCharCode(10)).map(l => l.trim().split('|'));
-  return { ranks, hints, setups, answers, hands, points, looks, fingers, pairs, duels, lines };
+  return { ranks, hints, setups, answers, hands, points, looks, fingers, duels, lines };
 });
