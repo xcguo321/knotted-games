@@ -10,7 +10,7 @@ Object.assign(T, {
   d5: ['right on it', '正中'], d4: ['very close', '非常近'], d3: ['close', '接近'], d2: ['not far', '不远'], d1: ['in the area', '沾边'], guide: ['good clue', '提示得好'], five: ['five in a row', '五子连珠'],
   says: ['{n} says', '{n} 说'], aword: ['One word', '一个词'], twowords: ['Two words', '两个词'], aclue: ['Your clue', '你的提示'],
   b_long1: ['Just one word', '只能用一个词'], b_long2: ['Two words at most', '最多两个词'], b_short: ['Two words this time', '这次要两个词'], b_color: ['No color names', '不能说颜色名'],
-  onlyyou: ['Only you can see the ring', '只有你能看到铜环的位置'], swap: ['Swap the card, {n} left', '换一张，还能换 {n} 次'], where_: ['Where is it?', '它在哪里？'],
+  onlyyou: ['Only you can see the ring', '只有你能看到铜环的位置'], swap: ['Swap the card, {n} left', '换一张，还能换 {n} 次'], whereis: ['Where is it?', '它在哪里？'],
   yourturn: ['Your turn', '轮到你'], turnof: ['{n} is thinking', '{n} 正在想'], turnis: ["{n}'s turn", '轮到 {n}'], put: ['Place it here', '就下这里'], putw: ['Tap a spot on the board', '在棋盘上点一个位置'], black: ['Black', '黑棋'], white: ['White', '白棋'], blackw: ['Black wins', '黑棋赢了'], whitew: ['White wins', '白棋赢了'], full: ['The board is full', '棋盘下满了'], nextgame: ['Next game', '下一局'], goban_: ['Gomoku board', '五子棋盘']
 });
 // Sounds of the board games: stones on wood, cards, chips, and the countdown.
@@ -40,7 +40,7 @@ function wclue(v) {
 }
 function wslide(v) {
   const R = v.R, me = v.pend.includes(v.me), top = says(v, R.g, t('says', { n: nm(v, R.g) }), heard(R.clue)) + ends(R), n = U.d.p == null ? 50 : U.d.p;
-  if (me) return page(v, top + `<div class="pull" data-sl data-dye style="--p:${n}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}" aria-label="${t('where_')}"><div class="rope" data-rope="${pullRope(v, n, 1)}"></div></div>`, btn('lockslide', t('lock')));
+  if (me) return page(v, top + `<div class="pull" data-sl data-dye style="--p:${n}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${n}" aria-label="${t('whereis')}"><div class="rope" data-rope="${pullRope(v, n, 1)}"></div></div>`, btn('lockslide', t('lock')));
   const at = R.at != null ? `,"ring":${R.at / 100}` : '', m = R.mine != null ? [{ id: v.me, av: pl(v, v.me).av, v: R.mine / 100 }] : [];
   return page(v, top + `<div class="stay dual" style="position:relative;height:${m.length ? 8 : 5}rem;flex:none;margin:0 calc(var(--pad) * -1)"><div class="rope" style="top:2rem" data-rope="${esc(`{"id":"w"${at},"size":64,"dye":1,"marks":${JSON.stringify(m)}}`)}"></div>${flatRope(at ? [{ v: R.at / 100 }] : m)}</div>` + waits(v, here(v).filter(p => p.id !== R.g).map(p => p.id)), waitFoot(v));
 }
