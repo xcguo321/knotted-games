@@ -1,9 +1,22 @@
 // What a whole evening shares: the chat, the tournament, the awards, and games that were saved on a phone.
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./jokes.js')); else root.KNOT = make(root.KNOT);
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./guandan.js')); else root.KNOT = make(root.KNOT);
 })(typeof self !== 'undefined' ? self : this, function (K) {
   const P = (s, id) => s.players.find(p => p.id === id), plus = n => (n || 0) + 1, old = { act: K.act, tick: K.tick, view: K.view, pending: K.pending, create: K.create, join: K.join };
   K.create = o => Object.assign(old.create(o), { talk: {}, bust: {}, art: [] });
+
+  // ---------- teams and channels ----------
+  // In a team game everybody picks who gets their messages and who hears them: only the team, or all. side: the team someone is on. '' means no team, and null that this game has none.
+  const side = K.side = (s, id) => { const g = K.PLUG[s.set.game]; return g && g.side ? g.side(s, id) : K.crews(s) ? (P(s, id) || {}).sq || '' : null; };
+  K.sort = s => { const g = K.PLUG[s.set.game]; return g && g.side ? s.set.game : K.crews(s) ? 'teams' : null; }; // the sort of teams. A new sort starts again with the team channels and a closed microphone
+  // Every stay on a team has a number of its own. It is over as soon as someone goes to another team, so whoever comes later never gets what was said before.
+  const roll = K.roll = s => { for (const p of s.players) { const k = side(s, p.id) || ''; if (p.tk !== k) { p.tk = k; p.mem = s.memN = (s.memN || 0) + 1; } } return s; };
+  const mates = K.mates = (s, id) => { const k = side(s, id); return k ? s.players.filter(p => p.id !== id && !p.bot && !p.left && side(s, p.id) === k).map(p => p.id) : []; };
+  // Who gets it? m is the stay on the team that the sender had in mind. Either a list, or the reason why nobody gets it. Nothing that was meant for a team is ever given to all.
+  const reach = K.reach = (s, id, a, m) => {
+    const p = P(roll(s), id); if (!p) return 'no'; if (a !== 'team') return s.players.filter(x => x.id !== id && !x.bot && !x.left).map(x => x.id); if (m !== p.mem) return 'newteam'; if (!side(s, id)) return 'noteam'; const l = mates(s, id); return l.length ? l : 'alone';
+  };
+  K.ears = (s, id, a, m) => K.voice(s, id) === 'free' ? reach(s, id, a, m) : 'quiet'; // speaking is allowed whenever writing anything is
 
   // ---------- chat ----------
   // What someone may say right now. free: anything. guess: every text is checked like a guess. emoji: only reactions, because this person knows a secret of the running round.
@@ -21,17 +34,18 @@
     const x = text ? m.x.split(' ').filter(Boolean).join(' ').slice(0, LONG) : '', emoji = !text && Number.isInteger(m.e) && !!K.EMOJI[m.e], phrase = !text && Number.isInteger(m.p) && m.p >= 0 && m.p < 7;
     if (text ? !x : !emoji && !phrase) return { err: 'no' }; if (text && voice !== 'free') return { err: 'quiet' };
     if (text && ['rplace', 'rtalk'].includes(s.phase) && s.R.deal[id] && K.tellsRank(x)) return { err: 'rank' }; if (text && K.tellsTask(s, id, x)) return { err: 'task' }; // only the person who wrote it is told
+    const to = reach(s, id, m.a, m.m); if (typeof to === 'string') return { err: to }; const team = m.a === 'team', who = side(s, id) == null ? {} : team ? { a: 'team', to: Object.fromEntries([id, ...to].map(i => [i, P(s, i).mem])) } : { a: 'all' };
     const g = s.talk[id] = s.talk[id] || { at: [], seen: [] }; if (m.q != null && g.seen.includes(m.q)) return { ok: true, again: true }; // the same message arrived twice
     g.at = g.at.filter(t => now - t < SPAN); if (g.at.length >= BURST) return { err: 'slow' }; g.at.push(now); if (m.q != null) { g.seen.push(m.q); if (g.seen.length > 30) g.seen.shift(); }
-    K.note(s, text ? { t: 'c', id, x } : emoji ? { t: 'e', id, e: m.e } : { t: 'p', id, e: m.p }); K.stat(s, id, 'chat', plus); return { ok: true };
+    K.note(s, { ...(text ? { t: 'c', id, x } : emoji ? { t: 'e', id, e: m.e } : { t: 'p', id, e: m.p }), ...who }); K.stat(s, id, 'chat', plus); return { ok: true };
   };
-  // The messages this person may read. Private hints only go to the one they are for.
-  K.log = (s, id, after = 0) => s.log.filter(m => m.k > after && (!m.to || (!!id && m.to.includes(id)))).map(({ to, ...m }) => m);
+  // The messages this person may read. Private hints only go to the one they are for, and team messages to those who were on the team then and never left it.
+  K.log = (s, id, after = 0) => { const p = P(roll(s), id); return s.log.filter(m => m.k > after && (!m.to || (!!p && (Array.isArray(m.to) ? m.to.includes(id) : m.to[id] === p.mem)))).map(({ to, ...m }) => m); };
 
   // ---------- tournament ----------
   const PRIZE = [10, 7, 5, 3], prize = place => PRIZE[place - 1] || 1, places = (ids, val) => Object.fromEntries(ids.map(i => [i, 1 + ids.filter(j => val(j) > val(i)).length])); // the same score is the same place, and the places after it are skipped
   const FUN = ['relay', 'rank']; Object.assign(K, { places, prize, FUN }); // these two are breaks: nobody gets tournament points for them
-  K.fits = (g, n, sharing, local) => !!K.GAMES[g] && n >= K.GAMES[g].min && n <= K.most(g) && (g !== 'gomoku' || n === 2) && !(g === 'math' && sharing) && !(K.GAMES[g].rooms && local); // gomoku has two sides, so it only ranks two people
+  K.fits = (g, n, sharing, local) => !!K.GAMES[g] && n >= K.GAMES[g].min && n <= K.most(g) && (g !== 'gomoku' || n === 2) && g !== 'guandan' && !(g === 'math' && sharing) && !(K.GAMES[g].rooms && local); // gomoku has two sides, so it only ranks two people. Guan Dan is a whole evening of its own
   const begin = (s, now) => {
     const ids = K.live(s).map(p => p.id); if (ids.length < 2) return { err: 'few', n: 2 }; s.stats = {}; const all = Object.fromEntries(ids.map(i => [i, 0]));
     s.tour = { ev: s.plan.slice(), i: -1, ids, pts: all, res: [], in: [], done: false, teams: s.set.teams }; s.set.teams = false; return event(s, now);
@@ -76,10 +90,11 @@
     if (a.t === 'start' && boss && ['lobby', 'over'].includes(ph)) { if (s.plan) return begin(s, now); if (ph === 'over') s.players.forEach(p => { p.sit = false; }); s.stats = {}; away(s); }
     if (a.t === 'set' && a.k === 'game' && boss && ph === 'lobby') s.plan = null; return old.act(s, id, a, now);
   };
+  { const go = K.act; K.act = (s, id, a, now) => { const r = go(s, id, a, now); K.form(s); roll(s); return r; }; }
   K.pending = s => EXTRA.includes(s.phase) ? [] : old.pending(s);
   K.tick = (s, now) => { if (EXTRA.includes(s.phase)) return false; const T = s.tour; if (T && !T.done) for (const p of K.live(s)) if (!T.in.includes(p.id)) T.in.push(p.id); return old.tick(s, now); };
   K.view = (s, id, now) => {
-    const ph = s.phase, T = s.tour; if (EXTRA.includes(ph)) s.phase = 'over'; const v = old.view(s, id, now); s.phase = v.phase = ph; if (EXTRA.includes(ph)) v.pend = []; v.voice = K.voice(s, id); if (s.plan) v.plan = s.plan;
+    const ph = s.phase, T = s.tour; if (EXTRA.includes(ph)) s.phase = 'over'; const v = old.view(s, id, now); s.phase = v.phase = ph; if (EXTRA.includes(ph)) v.pend = []; v.voice = K.voice(s, id); const k = side(roll(s), id); if (k != null) Object.assign(v, { side: k, sort: K.sort(s), mem: (P(s, id) || {}).mem, mates: mates(s, id) }); if (s.plan) v.plan = s.plan;
     if (T) v.tour = { i: T.i, ev: T.ev, done: T.done, ids: T.ids, ...(EXTRA.includes(ph) ? { pts: T.pts, res: T.res, place: T.place } : {}) };
     if (ph === 'champion' || (ph === 'over' && !T)) v.awards = K.awards(s); if (['over', 'standing'].includes(ph) && s.last && s.last.g === s.set.game) v.last = s.last; return v;
   };
