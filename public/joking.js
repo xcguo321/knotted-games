@@ -36,7 +36,7 @@ Object.assign(MORE_, {
   inspire: () => { const v = seen_(), f = $('.pen_', app), i = f ? +f.dataset.i : 0, l = v.R.mine[i].help, k = v.n + '.' + i; if (HELP.k !== k) { HELP.k = k; HELP.n = Math.floor(Math.random() * 2); } const a = $('textarea', f); a.value = l[HELP.n++ % l.length]; count_(); play('flick'); }
 });
 document.addEventListener('input', e => { if (e.target.closest('.pen_')) count_(); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.closest && e.target.closest('.pen_') && e.target.tagName === 'TEXTAREA') { e.preventDefault(); MORE_.sendjoke(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && e.target.closest && e.target.closest('.pen_') && e.target.tagName === 'TEXTAREA') { e.preventDefault(); MORE_.sendjoke(); } });
 
 // ---------- Plot Twist ----------
 // The number in a gap belongs to the same phrase in both languages, wherever it stands in the sentence.
