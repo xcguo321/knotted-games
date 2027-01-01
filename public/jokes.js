@@ -46,7 +46,7 @@
   const jury = s => missing(s, K.live(s).map(p => p.id).filter(i => !s.R.duels[s.R.i].by.includes(i)), i => s.R.duels[s.R.i].votes[i] != null);
   function verdict(s, now) {
     const d = s.R.duels[s.R.i], n = d.n = [0, 1].map(k => Object.values(d.votes).filter(v => v === k).length); if (n[0] !== n[1]) give(s, d.by[n[0] > n[1] ? 0 : 1], 'joke', 2); else if (n[0]) d.by.forEach(i => give(s, i, 'jtie', 1));
-    go(s, 'pshow', now); if (s.set.timer) s.dl = now + LOOK;
+    go(s, 'pshow', now); if (s.set.timer) s.dl = now + (s.span = LOOK);
   }
   K.plug('punch', {
     min: 3, rounds: [3], times: [0, 45, 60, 90], def: s => [3, s.local ? 0 : 60], start(s, now) { s.duel = { met: {} }; write(s, now); },
