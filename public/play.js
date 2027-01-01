@@ -31,26 +31,26 @@ function plainSocket() {
 }
 function connect(first) {
   NET.want = first; NET.in = false; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); }
-  const w = NET.ws = NET.plain ? plainSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); let heard = false;
+  const w = NET.ws = NET.plain ? plainSocket() : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); let heard = false; w.binaryType = 'arraybuffer';
   w.hello = () => JSON.stringify({ ...NET.want, tab: NET.id, again: NET.sat }); w.onopen = () => w.send(w.hello()); // again: this tab only wants its place back. It does not take it from another tab
   const slow = () => { if (w.readyState === 0) w.close(); }; // still no answer: this network blocks it, unless the whole server is asleep
   if (!NET.plain) setTimeout(() => { if (w.readyState === 0) fetch('/healthz', { cache: 'no-store' }).then(() => setTimeout(slow, 1500), slow); }, 4500);
   w.onmessage = e => {
-    const m = JSON.parse(e.data); heard = true; NET.tries = 0;
+    if (typeof e.data !== 'string') return soundIn(e.data); const m = JSON.parse(e.data); heard = true; NET.tries = 0;
     if (m.t === 'in') {
       if (TALK.room !== m.code) { chatReset(); TALK.room = m.code; } U.mode = m.tv ? 'tv' : 'net'; NET.want = { t: 'back', code: m.code, key: m.key }; mem.set('kg_room', { code: m.code, key: m.key }); here_('room'); closeSheet(); toastBox.textContent = ''; stayOn(); NET.in = NET.sat = true;
       NET.marks = []; [0, 160, 340, 700, 1500].forEach(d => setTimeout(askClock, d)); NET.out = NET.out.filter(x => now() - x.at < 9000); NET.out.forEach(x => wire(x.m)); // whatever was not confirmed is sent again. The server knows what it already has
     }
-    if (m.t === 'view') { const was = U.v; U.v = m.v; end = m.v.span ? performance.now() + m.v.left : 0; if (m.v.used) mem.set('kg_used', m.v.used); render(); freshSheet(); if (TALK.open) chatDraw(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) { play('join', p.av); if (p.sit && p.id === m.v.me) toast(t('watching_')); } }); else if (m.v.players.some(p => p.sit && p.id === m.v.me)) toast(t('watching_')); }
-    if (m.t === 'ink') inkIn(m); if (m.t === 'inkat' && m.r === INK.r) INK.sent = m.n; if (m.t === 'log') chatIn(m.m, m.all); if (m.t === 'art') artIn(m); if (m.t === 'sync') clockIn(m); if (m.t === 'ack') answered(m); if (m.t === 'moved') { quit(); return toast(t('moved_')); }
+    if (m.t === 'view') { const was = U.v; U.v = m.v; sideSync(m.v); end = m.v.span ? performance.now() + m.v.left : 0; if (m.v.used) mem.set('kg_used', m.v.used); render(); freshSheet(); if (TALK.open) chatDraw(); if (was && was.code === m.v.code) m.v.players.forEach(p => { if (!was.players.some(x => x.id === p.id)) { play('join', p.av); if (p.sit && p.id === m.v.me) toast(t('watching_')); } }); else if (m.v.players.some(p => p.sit && p.id === m.v.me)) toast(t('watching_')); }
+    if (m.t === 'ink') inkIn(m); if (m.t === 'inkat' && m.r === INK.r) INK.sent = m.n; if (m.t === 'log') chatIn(m.m, m.all); if (m.t === 'art') artIn(m); if (m.t === 'sync') clockIn(m); if (m.t === 'mic') micIn(m); if (m.t === 'hush') forget_(m.id); if (m.t === 'ack') answered(m); if (m.t === 'moved') { quit(); return toast(t('moved_')); }
     if (m.t === 'err') { toast(t('e_' + m.m)); if (m.m === 'room' && NET.want && NET.want.t === 'back') { mem.set('kg_room', null); quit(); } else if (!NET.in) halt(); }
   };
-  w.onclose = () => { NET.in = false; if (!NET.want) return; if (!heard) NET.plain = !NET.plain; toast(t(U.mode === 'net' || U.mode === 'tv' ? 'lost' : 'waking')); NET.t = setTimeout(() => connect(NET.want), Math.min(4000, 700 * 2 ** NET.tries++)); };
+  w.onclose = () => { NET.in = false; if (!NET.want) return; micOff('w_gone'); for (const id of VOX.who.keys()) forget_(id); if (!heard) NET.plain = !NET.plain; toast(t(U.mode === 'net' || U.mode === 'tv' ? 'lost' : 'waking')); NET.t = setTimeout(() => connect(NET.want), Math.min(4000, 700 * 2 ** NET.tries++)); };
 }
 // The server has seen a message. Its answer is only for this phone, such as whether a guess was close.
 function answered(m) {
   const i = NET.out.findIndex(x => x.m.q === m.q), x = i >= 0 ? NET.out.splice(i, 1)[0].m : null, r = m.r || {}; if (!x) return; const text = x.t === 'chat' ? x.x : x.a.t === 'say' ? x.a.x : null;
-  if (text != null && (r.m != null || (x.t === 'act' && r.err))) return said_(text, r); if (x.t === 'chat' && r.err) return toast(t({ slow: 'slower', cool: 'slower', rank: 'e_rank', task: 'e_task', pause: 'paused_' }[r.err] || 'onlyemoji')); if (r.err) oops(r, x.a);
+  if (text != null && (r.m != null || (x.t === 'act' && r.err))) return said_(text, r); if (x.t === 'chat' && r.err) { unsent(x, r.err); return toast(t({ slow: 'slower', cool: 'slower', rank: 'e_rank', task: 'e_task', pause: 'paused_', newteam: 'e_newteam', alone: 'c_alone', noteam: 'c_noteam' }[r.err] || 'onlyemoji')); } if (r.err) oops(r, x.a);
 }
 function halt() { NET.want = null; NET.in = NET.sat = false; NET.out = []; clearTimeout(NET.t); if (NET.ws) { NET.ws.onclose = null; NET.ws.close(); NET.ws = null; } }
 function quit() { here_(0); halt(); chatReset(); TALK.room = ''; L = null; U.mode = 'home'; U.v = null; U.who = null; U.d = {}; closeSheet(); render(); }
