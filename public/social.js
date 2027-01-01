@@ -15,7 +15,7 @@
   const hush = K.hush = (v, me) => { v.pend = v.pend.filter(i => i === me); };
   const missing = (s, ids, has) => ids.filter(i => !has(i) && here(s, i));
   // Settings that only some games have.
-  const OPTS = { talk: ['en', 'zh'], where: ['room', 'apart'], topic2: ['all', ...Object.keys(B.TOPICS)] };
+  const OPTS = { talk: ['en', 'zh'], where: ['room', 'apart'], topic2: ['all', ...Object.keys(B.TOPICS)], deck: ['quiz', 'cards'] };
   K.OPTS = OPTS; K.most = g => (K.GAMES[g] || {}).max || 10;
   K.act = (s, id, a, now) => {
     const boss = id === 'table' || id === s.lead; if (!a || typeof a !== 'object') return { err: 'no' };
@@ -103,7 +103,7 @@
     s.R = { ids: L.map(p => p.id), fake: pick(L).id, try: 0, k: 0, again: !!again, hist: [], pts: {}, bt: {} }; attempt(s, now);
   }
   function attempt(s, now) { // the same Faker, a fresh task. In rounds one and two the four kinds take turns, and round three is written
-    const R = s.R, text = s.n >= s.set.rounds, bots = R.ids.some(i => (P(s, i) || {}).bot); R.try++; R.k++; R.kind = text ? 'text' : s.spy.kinds[s.spy.k++ % 4]; R.task = K.deal(s, B.TASKS[R.kind].filter(t => !text || !bots || t.a));
+    const R = s.R, text = s.n >= s.set.rounds; R.try++; R.k++; R.kind = text ? 'text' : s.spy.kinds[s.spy.k++ % 4]; const q = K.deal(s, B.TASKS[R.kind]); R.task = text && rnd(2) ? { ...q, x: q.alt, alt: q.x, a: q.b, b: q.a } : q; // either one of the two questions can be the real one
     Object.assign(R, { ans: {}, votes: {}, at: 0, screen: s.apart || text }); go(s, 'stask', now, !s.set.timer ? 0 : text ? 45000 : R.screen ? 25000 : READ);
   }
   function cue(s, now) { s.R.at = now + CUE; go(s, 'scue', now); s.dl = s.R.at + (s.R.screen ? 0 : HOLD); }
@@ -117,11 +117,12 @@
   // Most people point at the same person, so for the bots one name fits a task a little better than the others.
   const star = R => R.ids[[...R.task.id].reduce((a, c) => a + c.charCodeAt(0), R.ids.length) % R.ids.length];
   function react(s, p) {
-    const R = s.R, q = R.task, blind = p.id === R.fake, k = R.kind, z = tongue(s); if (k === 'text') return { t: 'do', v: pick((blind ? q.b : q.a) || q.a)[z] }; if (k === 'hand') return { t: 'do', v: Math.random() < (blind ? .5 : q.p > .5 ? q.p * .6 + .4 : q.p * .6) ? 1 : 0 };
+    const R = s.R, q = R.task, blind = p.id === R.fake, k = R.kind, z = tongue(s); // in writing, a bot mostly says something that fits both questions
+    if (k === 'text') { const own = (blind ? q.b : q.a) || [], both = q.both || q.a || [['No idea', '不知道']], l = (own.length && Math.random() < .3 ? own : both).map(x => x[z]), said = Object.values(R.ans), free = l.filter(x => !said.includes(x)), all_ = both.map(x => x[z]).filter(x => !said.includes(x)); return { t: 'do', v: pick(free.length ? free : all_.length ? all_ : l) }; } if (k === 'hand') return { t: 'do', v: Math.random() < (blind ? .5 : q.p > .5 ? q.p * .6 + .4 : q.p * .6) ? 1 : 0 };
     if (k === 'finger') return { t: 'do', v: blind ? rnd(6) : clamp(Math.round(q.n + gauss() * .8), 0, 5) }; if (k === 'face') return { t: 'do', v: blind ? rnd(8) : pick(q.f) }; return { t: 'do', v: !blind && Math.random() < .75 ? star(R) : pick(R.ids.filter(i => i !== p.id)) };
   }
   function suspect(s, p) { // a bot looks at what everyone did so far. All bots see it much the same way, or they would never agree
-    const R = s.R, odd = i => R.hist.concat({ kind: R.kind, x: R.task.x, ans: R.ans }).reduce((a, h) => { const q = B.TASKS[h.kind].find(t => t.x[0] === h.x[0]), v = (h.ans || {})[i]; return a + (v == null ? .6 : h.kind === 'hand' ? (v ? 1 - q.p : q.p) : h.kind === 'finger' ? Math.abs(v - q.n) / 3 : h.kind === 'face' ? (q.f.includes(v) ? 0 : 1) : h.kind === 'text' ? (q.a && q.a.some(x => x.includes(v)) ? 0 : q.b && q.b.some(x => x.includes(v)) ? 1 : .5) : Object.values(h.ans).filter(x => x === v).length > 1 ? 0 : .6); }, 0);
+    const R = s.R, odd = i => R.hist.concat({ kind: R.kind, x: R.task.x, ans: R.ans }).reduce((a, h) => { const q = B.TASKS[h.kind].find(t => t.x[0] === h.x[0] || (t.alt && t.alt[0] === h.x[0])), v = (h.ans || {})[i], in_ = l => l.some(x => x.includes(v)), turned = q && h.kind === 'text' && q.x[0] !== h.x[0]; return a + (v == null || !q ? .6 : h.kind === 'hand' ? (v ? 1 - q.p : q.p) : h.kind === 'finger' ? Math.abs(v - q.n) / 3 : h.kind === 'face' ? (q.f.includes(v) ? 0 : 1) : h.kind === 'text' ? (in_(turned ? q.a : q.b) ? .9 : in_(turned ? q.b : q.a) ? .1 : in_(q.both) ? .3 : .35) : Object.values(h.ans).filter(x => x === v).length > 1 ? 0 : .6); }, 0);
     const l = R.ids.filter(i => i !== p.id); if (p.id === R.fake) return pick(l); return l.map(i => [odd(i) + (i.length * 7 + R.k * 3 + i.charCodeAt(i.length - 1)) % 5 * .06 + Math.random() * .08, i]).sort((a, b) => b[0] - a[0])[0][1];
   }
   const written = ['stask', 'scue', 'svote'];
