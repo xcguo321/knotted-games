@@ -1,7 +1,7 @@
 // The question decks that came with the request: Hidden Ranks (10 topics, 100 questions) and Plot Twist (20 setups, 90 answers). The order gives every entry its ID, so nothing may be moved.
 (function (root, make) {
-  if (typeof module === 'object' && module.exports) module.exports = make(require('./bank2.js')); else root.KNOT_BANK = make(root.KNOT_BANK2);
-})(typeof self !== 'undefined' ? self : this, function (B) {
+  if (typeof module === 'object' && module.exports) module.exports = make(require('./bank2.js'), require('./pairs.js')); else root.KNOT_BANK = make(root.KNOT_BANK2, root.KNOT_PAIRS);
+})(typeof self !== 'undefined' ? self : this, function (B, PAIRS) {
   const topics = `
 聚会开场|House Party
 吃喝大事|Food & Drink
@@ -239,13 +239,13 @@ C10|你当上地球总统，第一条新规定是什么？|没人理我|全人�
   for (const [id, ...l] of B.lines(B.hints)) QUESTIONS.find(q => q.id === id).hints = l.map(x => x.split('~'));
   const SETUPS = rows(setups, B.setups).map((s, i) => ({ id: pad('S', i + 1, 2), x: two(s), n: s[1].includes('{2}') ? 2 : 1 })), ANSWERS = rows(answers, B.answers).map((a, i) => ({ id: pad('P', i + 1, 2), x: two(a) }));
   const pair = l => l.map(([en, zh]) => [en, zh]), hands = B.lines(B.hands).map(([p, en, zh]) => ({ x: [en, zh], p: +p / 10 })), points = pair(B.lines(B.points)).map(x => ({ x }));
-  const faces = B.lines(B.looks).map(([en, zh, f]) => ({ x: [en, zh], f: f.split('~').map(Number) })), fingers = B.lines(B.fingers).map(([en, zh, n]) => ({ x: [en, zh], n: +n })), says = s => s ? s.split('~').map(x => x.split('^')) : null;
-  const texts = B.lines(B.pairs).map(([en, zh, en2, zh2, a, b]) => ({ x: [en, zh], alt: [en2, zh2], a: says(a), b: says(b) })), tag = (l, p) => l.map((t, i) => ({ id: p + i, ...t }));
-  const TASKS = { hand: tag(hands, 'ha'), point: tag(points, 'po'), face: tag(faces, 'fa'), finger: tag(fingers, 'fi'), text: tag(texts, 'te') };
+  const faces = B.lines(B.looks).map(([en, zh, f]) => ({ x: [en, zh], f: f.split('~').map(Number) })), fingers = B.lines(B.fingers).map(([en, zh, n]) => ({ x: [en, zh], n: +n }));
+  const tag = (l, p) => l.map((t, i) => ({ id: p + i, ...t }));
+  const TASKS = { hand: tag(hands, 'ha'), point: tag(points, 'po'), face: tag(faces, 'fa'), finger: tag(fingers, 'fi'), text: tag(PAIRS.list, 'tp') };
   const DUELS = B.lines(B.duels).map(([r, en, zh, a, b], i) => ({ id: 'pd' + i, r: +r, x: [en, zh], jokes: a.split('~').map((j, k) => [j, b.split('~')[k]]) }));
 
   // Nothing may be missing. A deck that was cut off stops the server right away instead of in the middle of a party.
-  const count = { topics: [Object.keys(TOPICS).length, 10], questions: [QUESTIONS.length, 140], setups: [SETUPS.length, 36], answers: [ANSWERS.length, 140], hands: [TASKS.hand.length, 16], points: [TASKS.point.length, 16], faces: [TASKS.face.length, 16], fingers: [TASKS.finger.length, 16], texts: [TASKS.text.length, 22], duels: [DUELS.length, 39] };
+  const count = { topics: [Object.keys(TOPICS).length, 10], questions: [QUESTIONS.length, 140], setups: [SETUPS.length, 36], answers: [ANSWERS.length, 140], hands: [TASKS.hand.length, 16], points: [TASKS.point.length, 16], faces: [TASKS.face.length, 16], fingers: [TASKS.finger.length, 16], texts: [TASKS.text.length, 60], duels: [DUELS.length, 39] };
   for (const k in count) if (count[k][0] !== count[k][1]) throw new Error(`The deck "${k}" has ${count[k][0]} entries instead of ${count[k][1]}`);
   return { TOPICS, QUESTIONS, SETUPS, ANSWERS, TASKS, DUELS };
 });
