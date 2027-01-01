@@ -95,7 +95,7 @@ const K_pend = v => U.mode === 'local' ? K.pending(L.s) : v.pend;
 let beat = 0;
 function fuse() {
   const f = $('[data-fuse]', app), v = U.mode === 'local' ? L && L.s : U.v; if (!f || !v || !v.span) return; const ms = end - performance.now(); f.style.width = Math.max(0, Math.min(1, ms / v.span)) * 100 + '%'; f.parentNode.classList.toggle('end', ms < 6000);
-  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && v.phase !== 'showdown') { play('tick'); if (s <= 3) buzz(8); } beat = s;
+  const s = Math.ceil(ms / 1000); if (ms > 0 && s <= 5 && s !== beat && !['showdown', 'gend'].includes(v.phase)) { play('tick'); if (s <= 3) buzz(8); } beat = s;
   if (ms < 500 && ms > -650 && U.mode !== 'tv') { // time is up: what you had chosen still counts. A token in Color Clues is different: only its button places it
     const say = (v.phase === 'link' && $('#say', app)) || $('[data-auto]', app), b = say && say.value.trim() ? 'form' : U.d.bv ? 'sendvotes' : U.d.full ? 'handin' : U.d.p != null ? $('[data-a=lockslide]', app) ? 'lockslide' : 'lockn' : '', me = U.mode === 'local' ? U.actor : v.me; if (!b || !(b === 'lockn' || ms < 150) || !K_pend(v).includes(me)) return;
     if (b === 'form') say.form.requestSubmit(); else if ($(`[data-a=${b}]`, app)) { A[b](); render(); }
