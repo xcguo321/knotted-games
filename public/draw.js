@@ -116,7 +116,7 @@ for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, e =
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-peek]'); if (!b) return; const was = b.textContent; b.textContent = b.dataset.peek; const off = () => { b.textContent = was; removeEventListener('pointerup', off); removeEventListener('pointercancel', off); }; addEventListener('pointerup', off); addEventListener('pointercancel', off); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-peek],[data-board],[data-quilt]')) e.preventDefault(); });
 // Tapping the send button must not close the keyboard.
-document.addEventListener('mousedown', e => { if (e.target.closest('.sayit button')) e.preventDefault(); });
+document.addEventListener('mousedown', e => { if (e.target.closest('.sayit button, .emojis button')) e.preventDefault(); });
 const shake = f => { if (!f) return; f.classList.remove('off'); void f.offsetWidth; f.classList.add('off'); };
 document.addEventListener('submit', e => {
   const f = e.target; if (f.dataset.say == null) return; e.preventDefault(); const i = $('#say', f), x = i.value.trim(), v = curView(); if (!x) return;
