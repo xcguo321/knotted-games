@@ -19,7 +19,7 @@
 
   const create = o => ({
     code: o.code || '', local: !!o.local, pass: false, phase: 'lobby', players: [], lead: null,
-    set: { game: 'bet', rounds: 5, timer: o.local ? 0 : 30, topic: 'all', teams: false, talk: o.talk === 'zh' ? 'zh' : 'en', where: 'room', topic2: 'all' },
+    set: { game: 'bet', rounds: 5, timer: o.local ? 0 : 30, topic: 'all', teams: false, talk: o.talk === 'zh' ? 'zh' : 'en', where: 'room', topic2: 'all', deck: 'quiz' },
     used: o.used || [], n: 0, games: 0, R: null, dl: 0, span: 0, ver: 3, log: [], logN: 0, stats: {}, plan: null, tour: null
   });
   const P = (s, id) => s.players.find(p => p.id === id);
@@ -56,6 +56,13 @@
   const tol = c => c.k === 'y' ? 3 : c.k === 'p' ? 2 : Math.floor(c.a * .04);
   const near = c => c.k === 'y' ? 10 : c.k === 'p' ? 6 : Math.max(1, Math.floor(c.a * .12));
 
+  // In Guess & Bet everyone sees how close counts as the same before they bet. So it is measured on the guess. Measured on the answer, it would give the answer away.
+  const same = (c, guess) => c.k === 'n' ? Math.floor(Math.abs(guess) * .04) : tol(c);
+  // Higher is 1, Same is 0, Lower is -1. Did this bet win? `close` is how far off still counts as the same.
+  const wins = (bet, was, is, close) => bet ? is !== was && Math.sign(is - was) === bet : Math.abs(is - was) <= close;
+  // A playing card is a number: its rank (0 is a two, 12 an ace) times 4, plus its suit. Only the rank is compared, so two sevens are always the same.
+  const rank = c => c >> 2;
+
   // Something that has not come up yet. When everything has, start again with what came up longest ago, so nothing is back right away.
   function deal(s, list) {
     let left = list.filter(c => !s.used.includes(c.id));
@@ -73,7 +80,7 @@
     s.pass = s.local && humans(s).length > 1;
     if (g === 'math' && s.pass) return { err: 'solo' };
     s.players.forEach(p => { p.score = 0; p.streak = 0; });
-    s.n = 0; s.turn = rnd(live(s).length); s.lastFaker = null; next(s, now); return { ok: true };
+    s.n = 0; s.turn = rnd(live(s).length); s.lastFaker = null; s.pile = g === 'bet' && s.set.deck === 'cards' ? shuffle([...Array(52).keys()]) : null; next(s, now); return { ok: true };
   }
   function next(s, now) {
     s.n++;
@@ -87,6 +94,7 @@
       s.lastFaker = s.R.faker; return clue(s, now);
     }
     if (g === 'math') { s.R.steps = chain(s.n); s.R.in = {}; s.R.t0 = now; return go(s, 'guess', now, 1); }
+    if (g === 'bet' && s.pile) { Object.assign(s.R, { i: s.n - 1, open: s.pile[s.n - 1], next: s.pile[s.n], bets: {} }); return go(s, 'bet', now, 1); } // the card that was turned over last is now the open one. Whatever comes next counts, a second seven too
     const pool = C.cards.filter(c => s.set.topic === 'all' || c.t === s.set.topic);
     s.R.card = deal(s, pool); s.R.in = {}; s.R.bets = {};
     if (g !== 'closest') s.R.g = L[(s.turn + s.n - 1) % L.length].id;
@@ -150,18 +158,15 @@
   function give(s, id, k, n) { if (!n) return; (s.R.pts[id] = s.R.pts[id] || []).push([k, n]); const p = P(s, id); if (p) p.score += n; }
 
   function scoreBet(s) {
-    const R = s.R, c = R.card, v = R.in[R.g], d = c.a - v;
+    const R = s.R, c = R.card, deck = !c, v = deck ? rank(R.open) : R.in[R.g], a = deck ? rank(R.next) : c.a, d = a - v, close = deck ? 0 : same(c, v);
     let fooled = 0; R.right = {};
     for (const [id, b] of Object.entries(R.bets)) {
-      let k = null, n = 0;
-      if (b === 0) { if (Math.abs(d) <= tol(c)) { k = 'same'; n = 3; } }
-      else if (d && Math.sign(b) === Math.sign(d)) { k = 'side'; n = 1; }
-      const p = P(s, id); R.right[id] = !!k;
-      if (k) { give(s, id, k, n); p.streak++; if (p.streak >= 3) give(s, id, 'streak', 1); } else { p.streak = 0; fooled++; }
+      const p = P(s, id), won = R.right[id] = wins(b, v, a, close);
+      if (won) { give(s, id, b ? 'side' : 'same', b ? 1 : deck ? 5 : 3); p.streak++; if (p.streak >= 3) give(s, id, 'streak', 1); } else { p.streak = 0; fooled++; }
     }
-    if (!R.house) {
+    if (!deck && !R.house) {
       const x = Math.abs(d);
-      if (x <= tol(c)) give(s, R.g, 'spot', 3); else if (x <= near(c)) give(s, R.g, 'near', 2);
+      if (x <= close) give(s, R.g, 'spot', 3); else if (x <= near(c)) give(s, R.g, 'near', 2);
       give(s, R.g, 'fool', Math.min(3, fooled));
     }
     go(s, 'reveal');
@@ -282,6 +287,10 @@
         return { t: 'guess', v: c.k === 'p' ? clamp(Math.round(c.a + gauss() * 20), 0, 100) : c.k === 'y' ? c.a + Math.round(gauss() * 22) : Math.max(1, Math.round(c.a * Math.exp(gauss() * .45))) };
       }
       case 'bet': {
+        if (!R.card) { // a bot counts the cards that are still to come. It does not know the next one
+          const gone = s.pile.slice(0, R.i + 1), left = [...Array(52).keys()].filter(c => !gone.includes(c)).map(rank), r = rank(R.open), up = left.filter(x => x > r).length, down = left.filter(x => x < r).length, x = Math.random(), best = up === down ? pick([1, -1]) : up > down ? 1 : -1;
+          return { t: 'bet', v: x < .1 ? 0 : x < .2 ? -best : best };
+        }
         const d = R.card.a - R.in[R.g], sure = Math.random() < .62, dir = (sure ? Math.sign(d) : -Math.sign(d)) || 1;
         return { t: 'bet', v: Math.random() < .14 ? 0 : dir };
       }
@@ -330,10 +339,11 @@
     if (!R || ph === 'lobby' || ph === 'over') return v;
     const o = v.R = {}, open = ph === 'reveal';
     if (R.card) {
-      const c = R.card; o.card = { t: c.t, k: c.k, q: c.q, u: c.u, tol: tol(c) }; o.g = R.g; o.house = R.house;
+      const c = R.card; o.card = { t: c.t, k: c.k, q: c.q, u: c.u }; o.g = R.g; o.house = R.house; if (R.g && R.in[R.g] != null) o.card.tol = same(c, R.in[R.g]);
       if (open) { o.card.a = c.a; o.card.f = c.f; o.in = R.in; o.bets = R.bets; o.right = R.right; }
       else if (ph === 'bet') { o.guess = R.in[R.g]; o.mine = me ? R.bets[me] : null; } else o.mine = me ? R.in[me] : null;
     }
+    if (R.open != null && s.set.game === 'bet') { o.deck = { open: R.open, past: s.pile.slice(0, R.i) }; if (open) { o.deck.next = R.next; o.in = {}; o.bets = R.bets; o.right = R.right; } else o.mine = me ? R.bets[me] : null; } // the next card stays secret until everyone has bet
     if (R.steps) { o.steps = open ? R.steps : R.steps.map((x, i) => i ? [x[0], x[1]] : x); if (open) { o.a = chainAnswer(R.steps); o.in = {}; for (const i in R.in) o.in[i] = { v: R.in[i].v, s: Math.round((R.in[i].at - R.t0) / 100) / 10 }; } else o.mine = me && R.in[me] ? R.in[me].v : null; }
     if (R.prompt) {
       const q = R.prompt, fake = me && me === R.faker; o.clue = R.clue; o.max = s.pass ? 2 : 3;
@@ -352,6 +362,6 @@
     return v;
   }
 
-  const api = { create, join, addBot, online, act, tick, view, pending, humans, live, teams, deal, note, GAMES, TIMERS, MAX, AVATARS, chainAnswer };
+  const api = { create, join, addBot, online, act, tick, view, pending, humans, live, teams, deal, note, wins, GAMES, TIMERS, MAX, AVATARS, chainAnswer };
   return api;
 });
