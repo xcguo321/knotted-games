@@ -57,19 +57,43 @@ const newCode = () => { let c; do { c = Array.from({ length: 4 }, () => 'ABCDEFG
 const tell = (w, m) => { if (w && w.readyState === 1) w.send(JSON.stringify(m)); };
 const each = (R, f) => { for (const x of R.keys.values()) if (x.w) f(x); };
 function push(R) {
-  const now = Date.now(), end = ['over', 'standing', 'champion'].includes(R.s.phase);
+  ears(R); const now = Date.now(), end = ['over', 'standing', 'champion'].includes(R.s.phase);
   each(R, x => { const v = K.view(R.s, x.id, now); if (end && x.id === R.s.lead) v.used = R.s.used.slice(-400); tell(x.w, { t: 'view', v }); news(R, x); }); // the host's phone remembers what came up, so the next room starts with something else
 }
 // New chat messages, guesses and private hints. Whoever just came in gets all that they are allowed to read.
-function news(R, x) { const all = x.read == null, m = K.log(R.s, x.id, x.read || 0); x.read = R.s.logN; if (all || m.length) tell(x.w, { t: 'log', all, m }); }
+function news(R, x) {
+  const p = K.roll(R.s).players.find(p => p.id === x.id), mem = p ? p.mem : 0; if (x.mem !== mem) { x.mem = mem; x.read = null; } // on another team now: what the old team said has to go, so the phone gets its whole list again
+  const all = x.read == null, m = K.log(R.s, x.id, x.read || 0); x.read = R.s.logN; if (all || m.length) tell(x.w, { t: 'log', all, m });
+}
 // New lines of the drawing this person may see. They are not sent back to the person who drew them, unless that phone just came back.
 function paper(R, x) {
   const c = K.canvas(R.s, x.id); if (!c || !c.pad) { x.ink = null; return; } const fresh = !x.ink || x.ink.r !== c.r, l = c.pad.ops; if (fresh) x.ink = { r: c.r, n: 0 }; if (!fresh && l.length <= x.ink.n) return;
   if (fresh || !c.mine) tell(x.w, { t: 'ink', r: c.r, n: x.ink.n, o: l.slice(x.ink.n), all: fresh }); x.ink.n = l.length;
 }
+// ---------- voices ----------
+// A phone sends short pieces of sound while its owner speaks. Each one is checked here, against the room as it is at that moment, before anybody gets it. Nothing is kept.
+// A route is one way out of a microphone: to the team, or to all. Any change closes it, and the phone has to ask for a new one. Pieces that still carry an old number are thrown away.
+function shut(R, x, why) { const c = x.mic; if (!c) return; x.mic = null; for (const y of c.to) tell(y.w, { t: 'hush', id: x.id }); if (why) tell(x.w, { t: 'mic', on: false, why }); }
+function route(R, x, w, m) {
+  shut(R, x); const q = m.q; if (!m.on) return tell(w, { t: 'mic', on: false, q }); const a = m.a === 'team' ? 'team' : 'all', l = w.ping ? K.ears(R.s, x.id, a, m.m) : 'net'; if (typeof l === 'string') return tell(w, { t: 'mic', on: false, why: l, q });
+  w.r = (w.r || 0) % 65000 + 1; x.mic = { a, m: m.m, r: w.r, sort: K.sort(R.s), to: new Set() }; tell(w, { t: 'mic', on: true, a, r: w.r, q });
+}
+// After every change in the room: may everybody who speaks still do so, and may everybody who heard them still listen?
+function ears(R) {
+  each(R, x => {
+    const c = x.mic; if (!c) return; const sort = K.sort(R.s), l = sort && sort !== c.sort ? 'sort' : K.ears(R.s, x.id, c.a, c.m); c.sort = sort; if (typeof l === 'string') return shut(R, x, l);
+    for (const y of c.to) if (!l.includes(y.id)) { c.to.delete(y); tell(y.w, { t: 'hush', id: x.id }); }
+  });
+}
+function sound(w, b) {
+  const R = w.room, x = R && R.keys.get(w.key), c = x && x.mic; if (!c || b.length !== 328 || b[0] !== 1 || b.readUInt16BE(1) !== c.r || ++w.s > 190) return;
+  const l = K.ears(R.s, x.id, c.a, c.m); if (typeof l === 'string') return shut(R, x, l); const out = Buffer.concat([Buffer.from([2, x.id.length]), Buffer.from(x.id), b.subarray(3)]); R.at = Date.now();
+  for (const y of R.keys.values()) if (y.w && y.w.ping && l.includes(y.id) && y.w.readyState === 1 && y.w.bufferedAmount < 50000) { c.to.add(y); y.w.send(out); } // a phone that cannot keep up misses a piece, so the game itself never waits
+}
+
 // Someone sits down at their place. If they have the game open in two tabs, the newest one plays, and the other one is told so.
 function seat(w, R, k, x, tab) {
-  if (x.w && x.w !== w) { if (x.tab !== tab) tell(x.w, { t: 'moved' }); x.w.room = null; x.w.close(); }
+  shut(R, x);   if (x.w && x.w !== w) { if (x.tab !== tab) tell(x.w, { t: 'moved' }); x.w.room = null; x.w.close(); }
   x.w = w; x.tab = tab; w.room = R; w.key = k; if (x.id) K.online(R.s, x.id, true); x.read = x.ink = null; probe(w);
   tell(w, { t: 'in', code: R.s.code, key: k, tv: !x.id }); push(R); paper(R, x);
 }
@@ -103,15 +127,16 @@ function hear(w, d) {
     const typed = m.t === 'chat' && K.voice(R.s, x.id) !== 'guess'; if (a.t === 'hit') a.lag = w.rtt == null ? 1200 : Math.min(1500, w.rtt + 350); a.q = q;
     const { ok, err, m: hit, n, cool, left } = m.t === 'chat' ? K.chat(R.s, x.id, a, now) : K.act(R.s, x.id || 'table', a, now), r = { ok, err, m: hit, n, cool, left }; if (q) { x.done.push([q, r]); if (x.done.length > 80) x.done.shift(); tell(w, { t: 'ack', q, r }); }
     if (!ok) return; if (typed) return each(R, y => news(R, y));
-    for (const [k, y] of R.keys) if (y.id && !R.s.players.some(p => p.id === y.id)) { tell(y.w, { t: 'err', m: 'room' }); R.keys.delete(k); } push(R);
+    for (const [k, y] of R.keys) if (y.id && !R.s.players.some(p => p.id === y.id)) { shut(R, y); tell(y.w, { t: 'err', m: 'room' }); R.keys.delete(k); } push(R);
   }
-  if (m.t === 'leave') { R.keys.delete(w.key); w.room = null; if (x.id) { K.online(R.s, x.id, false); R.s.own = null; if (R.s.phase === 'lobby') { R.s.players = R.s.players.filter(p => p.id !== x.id); if (R.s.lead === x.id) R.s.lead = (K.humans(R.s)[0] || {}).id || null; } } push(R); }
+  if (m.t === 'mic') return route(R, x, w, m);
+  if (m.t === 'leave') { shut(R, x); R.keys.delete(w.key); w.room = null; if (x.id) { K.online(R.s, x.id, false); const p = R.s.players.find(p => p.id === x.id); if (p) p.left = true; R.s.own = null; if (R.s.phase === 'lobby') { R.s.players = R.s.players.filter(p => p.id !== x.id); if (R.s.lead === x.id) R.s.lead = (K.humans(R.s)[0] || {}).id || null; } } push(R); }
 }
 const listen = (w, d) => { try { hear(w, d); } catch (e) { console.log('Ignored a bad message:', e.message); } };
-function gone(w) { const R = w.room, x = R && R.keys.get(w.key); if (x && x.w === w) { x.w = null; if (x.id) K.online(R.s, x.id, false); push(R); } }
+function gone(w) { try { const R = w.room, x = R && R.keys.get(w.key); if (x && x.w === w) { shut(R, x); x.w = null; if (x.id) K.online(R.s, x.id, false); push(R); } } catch (e) { console.log('A phone left with a problem:', e.message); } } // one broken room never takes the others with it
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536 });
-wss.on('connection', w => { w.alive = true; w.n = w.k = 0; w.on('pong', () => { w.alive = true; if (w.asked) { w.rtt = Date.now() - w.asked; w.asked = 0; } }); w.on('error', () => { }); w.on('message', d => listen(w, d)); w.on('close', () => gone(w)); });
+wss.on('connection', w => { w.alive = true; w.n = w.k = w.s = 0; w.on('pong', () => { w.alive = true; if (w.asked) { w.rtt = Date.now() - w.asked; w.asked = 0; } }); w.on('error', () => { }); w.on('message', (d, bin) => { try { bin ? sound(w, d) : listen(w, d); } catch (e) { console.log('Ignored a bad sound:', e.message); } }); w.on('close', () => gone(w)); });
 
 // Some networks block WebSockets. Those phones send plain requests instead, and one request waits here for news.
 const pipes = new Map();
@@ -135,7 +160,7 @@ function plain(q, r) {
 setInterval(() => { const now = Date.now(); for (const w of [...pipes.values()]) { if (w.res && now - w.at > 15000) w.flush(); else if (!w.res && now - w.at > 12000) { w.close(); gone(w); } } }, 1000);
 
 setInterval(() => { const now = Date.now(); for (const [c, R] of rooms) { try { if (K.tick(R.s, now)) push(R); each(R, x => paper(R, x)); } catch (e) { console.log('Closed a broken room:', e.message); rooms.delete(c); } if (now - R.at > 3 * 3600e3 || (![...R.keys.values()].some(x => x.w) && now - R.at > 20 * 60e3)) rooms.delete(c); } }, 100);
-setInterval(() => { for (const w of [...wss.clients, ...pipes.values()]) w.n = w.k = 0; }, 5000);
+setInterval(() => { for (const w of [...wss.clients, ...pipes.values()]) w.n = w.k = w.s = 0; }, 5000);
 setInterval(() => { for (const w of wss.clients) { if (!w.alive) { w.terminate(); continue; } w.alive = false; probe(w); } }, 25000);
 setInterval(() => { for (const R of rooms.values()) if (R.s.phase === 'race') each(R, x => { if (!x.w.asked) probe(x.w); }); }, 4000);
 server.listen(process.env.PORT || 3000, () => console.log('Knotted Games is on port ' + (process.env.PORT || 3000)));
