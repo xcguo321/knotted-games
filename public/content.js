@@ -126,51 +126,52 @@
     { q: ['Which 3 lakes cover the largest area?', '面积最大的是哪 3 个湖？'], f: ['The Caspian Sea counts as a lake, and a salty one.', '里海其实是湖，而且是咸水湖。'], o: [['Caspian Sea', '里海'], ['Superior', '苏必利尔湖'], ['Victoria', '维多利亚湖'], ['Michigan', '密歇根湖'], ['Baikal', '贝加尔湖'], ['Tanganyika', '坦噶尼喀湖'], ['Great Bear', '大熊湖'], ['Titicaca', '的的喀喀湖'], ['Ontario', '安大略湖']] }
   ].map((x, i) => Object.assign({ id: 't' + i }, x));
 
-  // Untangle. q is the real question, c is the decoy. p helps the bots answer like people.
+  // Untangle. q is the real question, c the one that the faker can slip to somebody. Both are about the same thing and ask for the same kind of answer. Only one detail is different, so the answer still fits, but there is something to talk about.
+  // p helps the bots answer like people.
   const yn = [
-    ['Have you ever pretended not to see a message?', '你有没有假装没看到消息？', 'Have you ever sent a message to the wrong person?', '你有没有把消息发错人？', .9],
-    ['Would you eat the same lunch every day for a month?', '你愿意连续一个月每天吃一样的午饭吗？', 'Would you eat dinner at 4 p.m. every day?', '你愿意每天下午四点就吃晚饭吗？', .3],
-    ['Do you talk to yourself out loud?', '你会自言自语吗？', 'Do you sing in the shower?', '你洗澡时会唱歌吗？', .75],
-    ['Have you ever given away a present someone gave you?', '你有没有把收到的礼物转送给别人？', 'Have you ever forgotten a close friend’s birthday?', '你有没有忘记过好朋友的生日？', .65],
-    ['Can you fall asleep on a plane?', '你在飞机上睡得着吗？', 'Can you sleep with the light on?', '你开着灯睡得着吗？', .55],
-    ['Do you check your phone within five minutes of waking up?', '你醒来五分钟内就会看手机吗？', 'Do you press snooze on your alarm?', '你会按掉闹钟再睡一会儿吗？', .9],
-    ['Would you eat hotpot alone in a restaurant?', '你会一个人去店里吃火锅吗？', 'Would you go to the cinema alone?', '你会一个人去看电影吗？', .4],
-    ['Have you ever laughed at the worst possible moment?', '你有没有在最不该笑的时候笑出来？', 'Have you ever cried at an advert?', '你有没有看广告看哭过？', .85],
-    ['Would you let a dog sleep on your bed?', '你愿意让狗睡在你床上吗？', 'Do you use a special voice with animals?', '你对动物说话会用特别的语气吗？', .55],
-    ['Have you ever claimed to have read a book you had not read?', '你有没有假装读过一本没读过的书？', 'Have you ever pretended to like a gift?', '你有没有假装喜欢一件礼物？', .6]
+    ['Have you ever pretended not to see a message?', '你有没有假装没看到消息？', 'Have you ever pretended not to hear your phone ring?', '你有没有假装没听到电话响？', .9],
+    ['Would you eat the same lunch every day for a month?', '你愿意连续一个月每天吃一样的午饭吗？', 'Would you eat the same breakfast every day for a month?', '你愿意连续一个月每天吃一样的早饭吗？', .3],
+    ['Do you talk to yourself when you are alone?', '一个人的时候，你会自言自语吗？', 'Do you talk to your computer when you are alone?', '一个人的时候，你会对着电脑说话吗？', .75],
+    ['Have you ever given away a present someone gave you?', '你有没有把收到的礼物转送给别人？', 'Have you ever sold a present someone gave you?', '你有没有把收到的礼物卖给别人？', .5],
+    ['Can you fall asleep on a plane?', '你在飞机上睡得着吗？', 'Can you fall asleep on a bus?', '你在公交车上睡得着吗？', .55],
+    ['Do you check your phone within five minutes of waking up?', '你醒来五分钟内就会看手机吗？', 'Do you check your phone in the last five minutes before you sleep?', '你睡前最后五分钟还会看手机吗？', .9],
+    ['Would you eat hotpot alone in a restaurant?', '你会一个人去店里吃火锅吗？', 'Would you eat barbecue alone in a restaurant?', '你会一个人去店里吃烤肉吗？', .4],
+    ['Have you ever laughed at the worst possible moment?', '你有没有在最不该笑的时候笑出来？', 'Have you ever yawned at the worst possible moment?', '你有没有在最不该打哈欠的时候打哈欠？', .85],
+    ['Would you let a dog sleep on your bed?', '你愿意让狗睡在你床上吗？', 'Would you let a cat sleep on your bed?', '你愿意让猫睡在你床上吗？', .55],
+    ['Have you ever claimed to have read a book you had not read?', '你有没有假装读过一本没读过的书？', 'Have you ever claimed to have seen a film you had not seen?', '你有没有假装看过一部没看过的电影？', .6]
   ].map(r => ({ k: 'yn', q: [r[0], r[1]], c: [r[2], r[3]], p: r[4] }));
   const num = [
-    ['How good are you at cooking?', '你的厨艺有多好？', 'How spicy do you like your food?', '你能吃多辣？', 5],
-    ['How many hours do you sleep on a weekend night?', '周末晚上你睡几个小时？', 'How many cups of tea or coffee could you drink in a day?', '你一天能喝几杯茶或咖啡？', 8],
-    ['How scared are you of cockroaches?', '你有多怕蟑螂？', 'How scared are you of heights?', '你有多恐高？', 7],
-    ['How tidy is your desk right now?', '你的书桌现在有多整齐？', 'How tidy is your phone’s home screen?', '你的手机桌面有多整齐？', 4],
-    ['How good is your sense of direction?', '你的方向感有多好？', 'How good is your singing?', '你唱歌有多好听？', 6],
-    ['How likely are you to be late?', '你有多容易迟到？', 'How likely are you to cancel plans at the last minute?', '你有多容易临时取消约会？', 5],
-    ['How well would you cope with a week without internet?', '一个星期没有网络，你能适应到什么程度？', 'How well would you do in a zombie attack?', '丧尸来袭时，你能表现得多好？', 5],
-    ['How much do you enjoy karaoke?', '你有多喜欢唱 K？', 'How much do you enjoy board games?', '你有多喜欢桌游？', 6],
-    ['How many alarms do you set in the morning?', '你早上设几个闹钟？', 'How many browser tabs do you have open?', '你的浏览器开着几个标签页？', 3],
-    ['How dramatic are you when you are hungry?', '你饿的时候有多夸张？', 'How dramatic are you when you have a cold?', '你感冒的时候有多夸张？', 7]
+    ['How good are you at cooking dinner?', '你做晚饭的水平有多好？', 'How good are you at baking cakes?', '你做蛋糕的水平有多好？', 5],
+    ['How many hours do you sleep on a weekend night?', '周末晚上你睡几个小时？', 'How many hours do you sleep on the night before a trip?', '旅行前一晚你睡几个小时？', 7],
+    ['How scared are you of cockroaches?', '你有多怕蟑螂？', 'How scared are you of spiders?', '你有多怕蜘蛛？', 7],
+    ['How tidy is your desk right now?', '你的书桌现在有多整齐？', 'How tidy is your bedroom right now?', '你的卧室现在有多整齐？', 5],
+    ['How good is your sense of direction?', '你的方向感有多好？', 'How good are you at reading a map?', '你看地图的水平有多好？', 6],
+    ['How likely are you to be late for work or class?', '上班或上课，你有多容易迟到？', 'How likely are you to be late for dinner with friends?', '和朋友吃晚饭，你有多容易迟到？', 5],
+    ['How well would you cope with a week without internet?', '一个星期没有网络，你能适应到什么程度？', 'How well would you cope with a week without your phone?', '一个星期没有手机，你能适应到什么程度？', 5],
+    ['How much do you enjoy karaoke with friends?', '和朋友去唱 K，你有多喜欢？', 'How much do you enjoy a concert with friends?', '和朋友去听演唱会，你有多喜欢？', 7],
+    ['How many alarms do you set for a normal morning?', '平常的早上，你会设几个闹钟？', 'How many alarms do you set for an early flight?', '要赶早班飞机的时候，你会设几个闹钟？', 3],
+    ['How dramatic are you when you are hungry?', '你饿的时候有多夸张？', 'How dramatic are you when you are tired?', '你累的时候有多夸张？', 6]
   ].map(r => ({ k: 'num', q: [r[0], r[1]], c: [r[2], r[3]], p: r[4] }));
   const pt = [
-    ['Who would get lost in their own neighbourhood?', '谁会在自己家附近迷路？', 'Who would forget their own phone number?', '谁会忘记自己的手机号？'],
-    ['Who would last longest on a desert island?', '谁能在荒岛上活得最久？', 'Who would win a cooking contest?', '谁能赢下厨艺比赛？'],
-    ['Who takes longest to choose from a menu?', '谁点菜最纠结？', 'Who takes longest to get ready to go out?', '谁出门前准备得最久？'],
-    ['Who would laugh in a serious meeting?', '谁会在严肃的会议上笑场？', 'Who would fall asleep in a meeting?', '谁会在开会时睡着？'],
-    ['Who would adopt ten cats?', '谁会收养十只猫？', 'Who would start a small farm?', '谁会去开个小农场？'],
-    ['Who would cry first at a film?', '谁看电影会最先哭？', 'Who would be last to leave a party?', '谁会最后一个离开聚会？'],
-    ['Who gives the best advice?', '谁给的建议最好？', 'Who tells the best stories?', '谁最会讲故事？'],
-    ['Who would sneak snacks into a cinema?', '谁会偷偷带零食进电影院？', 'Who would bring their own chilli sauce to a restaurant?', '谁会自带辣酱去餐厅？'],
-    ['Who says "on my way" while still in bed?', '谁会躺在床上说“我快到了”？', 'Who gets to the airport three hours early?', '谁会提前三小时到机场？']
+    ['Who would get lost in their own neighborhood?', '谁会在自己家附近迷路？', 'Who would get lost in a shopping mall?', '谁会在商场里迷路？'],
+    ['Who would last longest on a desert island?', '谁能在荒岛上坚持得最久？', 'Who would last longest on a rainy camping trip?', '下着雨露营，谁能坚持得最久？'],
+    ['Who takes longest to choose from a menu?', '谁点菜最纠结？', 'Who takes longest to choose a movie for the evening?', '晚上选电影，谁最纠结？'],
+    ['Who would laugh out loud in a serious meeting?', '谁会在严肃的会议上笑出声？', 'Who would laugh out loud in a quiet library?', '谁会在安静的图书馆里笑出声？'],
+    ['Who would adopt ten cats?', '谁会收养十只猫？', 'Who would adopt ten dogs?', '谁会收养十只狗？'],
+    ['Who would cry first at a sad movie?', '看悲伤的电影，谁会最先哭？', 'Who would cry first at a wedding?', '参加婚礼，谁会最先哭？'],
+    ['Who gives the best advice about work?', '谁给的工作建议最好？', 'Who gives the best advice about love?', '谁给的恋爱建议最好？'],
+    ['Who would sneak snacks into a movie theater?', '谁会偷偷带零食进电影院？', 'Who would sneak snacks into a lecture?', '谁会偷偷带零食去听讲座？'],
+    ['Who says "on my way" while still in bed?', '谁会躺在床上说“我快到了”？', 'Who says "five more minutes" and needs an hour?', '谁会说“再等五分钟”，结果要一个小时？']
   ].map(r => ({ k: 'pt', q: [r[0], r[1]], c: [r[2], r[3]], p: 0 }));
-  const abc = [
-    ['You find a banknote on the street. What do you do?', '你在路上捡到一张钞票，会怎么做？', [['Look for the owner', '找失主'], ['Keep it', '收下'], ['Buy everyone snacks', '请大家吃零食']], 'You win a small prize. What do you do?', '你中了个小奖，会怎么做？', [['Save it', '存起来'], ['Spend it today', '今天就花掉'], ['Give it away', '送人']]],
-    ['What is your perfect Sunday?', '你理想的星期天是？', [['Sleep', '睡觉'], ['Go out', '出门'], ['Clean the house', '打扫屋子']], 'What is your perfect holiday?', '你理想的假期是？', [['Beach', '海边'], ['City', '城市'], ['Mountains', '山里']]],
-    ['Which could you give up for a year?', '哪一样你可以戒一年？', [['Tea and coffee', '茶和咖啡'], ['Sweets', '甜食'], ['Takeaway', '外卖']], 'Which power would you pick?', '你会选哪种超能力？', [['Flying', '飞'], ['Being invisible', '隐身'], ['Reading minds', '读心']]],
-    ['What is the worst thing a roommate can do?', '室友做什么最让人受不了？', [['Play loud music', '音乐开很大声'], ['Leave dirty dishes', '不洗碗'], ['Take very long showers', '洗澡洗很久']], 'What is the worst travel problem?', '旅行中最糟糕的事是？', [['Late flight', '航班延误'], ['Lost bag', '行李丢了'], ['Bad food', '东西难吃']]],
-    ['What is your midnight snack?', '你的夜宵是？', [['Noodles', '面条'], ['Fruit', '水果'], ['Nothing', '不吃']], 'What is your usual breakfast?', '你平时的早餐是？', [['Something sweet', '甜的'], ['Something salty', '咸的'], ['Just a drink', '只喝点东西']]],
-    ['Someone is wrong on the internet. What do you do?', '网上有人说错了，你会？', [['Scroll on', '划走'], ['Correct them', '纠正他'], ['Take a screenshot', '截图']], 'Your food order is wrong. What do you do?', '你点的菜上错了，你会？', [['Eat it anyway', '照吃'], ['Send it back', '退回去'], ['Complain later', '回头再抱怨']]],
-    ['Which job would you try for one day?', '你最想体验哪份工作一天？', [['Chef', '厨师'], ['Pilot', '飞行员'], ['Zookeeper', '动物园饲养员']], 'Which time would you visit?', '你最想去哪个时代？', [['Ancient', '古代'], ['The 1920s', '1920 年代'], ['The future', '未来']]]
-  ].map(r => ({ k: 'abc', q: [r[0], r[1]], o: r[2], c: [r[3], r[4]], co: r[5], p: 0 }));
+  const abc = [ // both questions have the same three answers
+    ['You find a banknote on the street. What do you do?', '你在路上捡到一张钞票，会怎么做？', [['Look for the owner', '找失主'], ['Keep it', '收下'], ['Buy everyone snacks', '请大家吃零食']], 'You find a banknote in a taxi. What do you do?', '你在出租车上捡到一张钞票，会怎么做？'],
+    ['What is your perfect Sunday?', '你理想的星期天是？', [['Sleep', '睡觉'], ['Go out', '出门'], ['Clean the house', '打扫屋子']], 'What is your perfect first day of a long holiday?', '你理想的长假第一天是？'],
+    ['Which could you give up for a year?', '哪一样你可以戒一年？', [['Tea and coffee', '茶和咖啡'], ['Sweets', '甜食'], ['Takeout', '外卖']], 'Which would you give up first to save money?', '想省钱的话，你会先戒掉哪一样？'],
+    ['What is the worst thing a roommate can do?', '室友做什么最让人受不了？', [['Play loud music', '音乐开很大声'], ['Leave dirty dishes', '不洗碗'], ['Take very long showers', '洗澡洗很久']], 'What is the worst thing a guest at your home can do?', '来家里住的客人做什么最让人受不了？'],
+    ['What is your midnight snack?', '半夜饿了，你会吃什么？', [['Noodles', '面条'], ['Fruit', '水果'], ['Nothing', '不吃']], 'What is your snack after a long trip home?', '坐了很久的车回到家，你会吃什么？'],
+    ['Someone is wrong on the internet. What do you do?', '网上有人说错了，你会？', [['Scroll on', '划走'], ['Correct them', '纠正他'], ['Take a screenshot', '截图']], 'Someone is wrong in your family group chat. What do you do?', '家庭群里有人说错了，你会？'],
+    ['Which job would you try for one day?', '你最想体验哪份工作一天？', [['Chef', '厨师'], ['Pilot', '飞行员'], ['Zookeeper', '动物园饲养员']], 'Which job did you dream of as a child?', '小时候你最想做哪份工作？']
+  ].map(r => ({ k: 'abc', q: [r[0], r[1]], o: r[2], c: [r[3], r[4]], co: r[2], p: 0 }));
   const prompts = yn.concat(num, pt, abc).map((x, i) => Object.assign({ id: 'u' + i }, x));
 
   return { topics, cards, top3, prompts };
