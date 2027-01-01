@@ -73,21 +73,23 @@ function paper(R, x) {
 // ---------- voices ----------
 // A phone sends short pieces of sound while its owner speaks. Each one is checked here, against the room as it is at that moment, before anybody gets it. Nothing is kept.
 // A route is one way out of a microphone: to the team, or to all. Any change closes it, and the phone has to ask for a new one. Pieces that still carry an old number are thrown away.
+// It is opened for the result that is on the screen and ends together with it. So while a round is played there is no route at all, and no sound leaves this server.
 function shut(R, x, why) { const c = x.mic; if (!c) return; x.mic = null; for (const y of c.to) tell(y.w, { t: 'hush', id: x.id }); if (why) tell(x.w, { t: 'mic', on: false, why }); }
 function route(R, x, w, m) {
   shut(R, x); const q = m.q; if (!m.on) return tell(w, { t: 'mic', on: false, q }); const a = m.a === 'team' ? 'team' : 'all', l = w.ping ? K.ears(R.s, x.id, a, m.m) : 'net'; if (typeof l === 'string') return tell(w, { t: 'mic', on: false, why: l, q });
-  w.r = (w.r || 0) % 65000 + 1; x.mic = { a, m: m.m, r: w.r, sort: K.sort(R.s), to: new Set() }; tell(w, { t: 'mic', on: true, a, r: w.r, q });
+  w.r = (w.r || 0) % 65000 + 1; x.mic = { a, m: m.m, r: w.r, sort: K.sort(R.s), part: K.mics(R.s), to: new Set() }; tell(w, { t: 'mic', on: true, a, r: w.r, q });
 }
+const hearers = (R, x) => x.mic.part === K.mics(R.s) ? K.ears(R.s, x.id, x.mic.a, x.mic.m) : 'done'; // who may hear this microphone now, or why nobody may
 // After every change in the room: may everybody who speaks still do so, and may everybody who heard them still listen?
 function ears(R) {
   each(R, x => {
-    const c = x.mic; if (!c) return; const sort = K.sort(R.s), l = sort && sort !== c.sort ? 'sort' : K.ears(R.s, x.id, c.a, c.m); c.sort = sort; if (typeof l === 'string') return shut(R, x, l);
+    const c = x.mic; if (!c) return; const sort = K.sort(R.s), l = sort && sort !== c.sort ? 'sort' : hearers(R, x); c.sort = sort; if (typeof l === 'string') return shut(R, x, l);
     for (const y of c.to) if (!l.includes(y.id)) { c.to.delete(y); tell(y.w, { t: 'hush', id: x.id }); }
   });
 }
 function sound(w, b) {
   const R = w.room, x = R && R.keys.get(w.key), c = x && x.mic; if (!c || b.length !== 328 || b[0] !== 1 || b.readUInt16BE(1) !== c.r || ++w.s > 190) return;
-  const l = K.ears(R.s, x.id, c.a, c.m); if (typeof l === 'string') return shut(R, x, l); const out = Buffer.concat([Buffer.from([2, x.id.length]), Buffer.from(x.id), b.subarray(3)]); R.at = Date.now();
+  const l = hearers(R, x); if (typeof l === 'string') return shut(R, x, l); const out = Buffer.concat([Buffer.from([2, x.id.length]), Buffer.from(x.id), b.subarray(3)]); R.at = Date.now();
   for (const y of R.keys.values()) if (y.w && y.w.ping && l.includes(y.id) && y.w.readyState === 1 && y.w.bufferedAmount < 50000) { c.to.add(y); y.w.send(out); } // a phone that cannot keep up misses a piece, so the game itself never waits
 }
 
