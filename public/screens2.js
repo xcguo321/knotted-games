@@ -77,7 +77,7 @@ function render() {
 let lastPhase = ''; const NEWS = {};
 function hear(v, ph, who) {
   const from = lastPhase; lastPhase = ph; if (!v || !from) return;
-  const idle = x => ['lobby', 'over', 'standing', 'champion'].includes(x), g = v.set.game, card = v.n === 1 && idle(from) && !idle(ph) ? [t('g_' + g), g === 'race' && v.set.mode !== 'classic' ? t('m_' + v.set.mode) + (li() ? '：' : ': ') + t('d_race_' + v.set.mode) : t('d_' + g)] : NEWS[ph] && from !== ph ? NEWS[ph](v, from) : null;
+  const idle = x => ['lobby', 'over', 'standing', 'champion'].includes(x), g = v.set.game, card = v.n === 1 && idle(from) && !idle(ph) ? [t('g_' + g), way(v.set) ? t('m_' + way(v.set)) + (li() ? '：' : ': ') + t('d_' + g + '_' + way(v.set)) : t('d_' + g)] : NEWS[ph] && from !== ph ? NEWS[ph](v, from) : null;
   if (card) { const c = $('#card'); c.innerHTML = `<b>${card[0]}</b><span>${card[1]}</span>`; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); play('card'); buzz(30); setTimeout(() => c.classList.remove('go'), 2100); return true; }
   if (['over', 'champion'].includes(ph) && !window.STAGE) play('win'); if (ph === 'reveal' || ph === 'wshow') play(ph === 'reveal' && v.R.steps ? 'land' : 'rise'); else if (ph === 'standing' || ph === 'voted') play('land'); else if (['bets', 'race'].includes(ph) && !who.startsWith('pass')) return; else if (ph === 'caseres') play('sus'); else if (['debate', 'stalk', 'smiss', 'sres'].includes(ph)) play('sus'); else if (['tshow', 'tjudge'].includes(ph)) play('land'); else if (['scue', 'lshow'].includes(ph)) return; else if (who.startsWith('pass') || (v.me && v.pend.includes(v.me) && ph !== 'draw')) play('pass'); else if (!['over', 'champion'].includes(ph)) play('swish');
 }
@@ -115,9 +115,9 @@ function fitBoard(v) { const b = $('.board', app), w = b ? b.offsetWidth : 0; if
   if (b && Math.abs(w - INK.px) > 3) { INK.px = w; if (INK.mine) { last = ''; render(); } } if (v && v.phase === 'rshow') { const m = $('.main', app), n = v.n + '.' + v.R.links.length; if (m && m.dataset.n !== n) { m.dataset.n = n; const go = () => m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); go(); setTimeout(go, 350); } } }
 // The page can be turned on its side by hand, for phones that do not turn by themselves.
 function turnPage() {
-  const v = U.mode === 'local' ? L && L.s : U.v, c = document.documentElement.classList, flat_ = innerWidth > innerHeight && innerHeight < 520 && innerWidth > Math.min(screen.width, screen.height) * 1.2 && U.mode !== 'tv'; if (U.side && (!v || flat_ || v.set.game !== 'hue')) U.side = false; // an open keyboard also makes the window low, so the width decides
+  const v = U.mode === 'local' ? L && L.s : U.v, c = document.documentElement.classList, flat_ = lying(520) && PAGE.w > Math.min(screen.width, screen.height) * 1.2 && U.mode !== 'tv'; if (U.side && (!v || flat_ || v.set.game !== 'hue')) U.side = false;
   const on = !!U.side && ['ctap', 'cshow'].includes(v.phase) && sheet.hidden && !TALK.open;
-  c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style, h = vv ? vv.height : innerHeight; s.setProperty('--aw', (on ? h : innerWidth - TALK.w) + 'px'); s.setProperty('--ah', (on ? innerWidth : h - TALK.h) + 'px');
+  c.toggle('turned', on); c.toggle('wide', on || flat_); const s = document.documentElement.style; s.setProperty('--aw', (on ? PAGE.h : PAGE.gw) + 'px'); s.setProperty('--ah', (on ? PAGE.w : PAGE.gh) + 'px');
 }
 function toast(m, a) {
   const stays = m === t('waking') || m === t('lost'), same = a == null && [...toastBox.children].find(e => e.textContent === m); if (same) { if (stays) return; same.remove(); } // never the same message twice
