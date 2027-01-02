@@ -99,7 +99,7 @@
   const KINDS = ['hand', 'point', 'face', 'finger'], READ = 11000, CUE = 3300, HOLD = 5000, TRIES = 3;
   K.FACES = ['😀', '😂', '😱', '😡', '😭', '🤢', '😍', '🤨'];
   function round(s, now, again) {
-    if (!again) s.n++; const L = K.live(s).slice(0, 6); if (s.n > s.set.rounds || L.length < 3) return K.endGame(s, now);
+    if (!again) s.n++; const L = K.live(s).slice(0, K.MAX); if (s.n > s.set.rounds || L.length < 3) return K.endGame(s, now);
     s.R = { ids: L.map(p => p.id), fake: pick(L).id, try: 0, k: 0, again: !!again, hist: [], pts: {}, bt: {} }; attempt(s, now);
   }
   function attempt(s, now) { // the same Faker, a fresh task. In rounds one and two the four kinds take turns, and round three is written
@@ -108,9 +108,10 @@
   }
   function cue(s, now) { s.R.at = now + CUE; go(s, 'scue', now); s.dl = s.R.at + (s.R.screen ? 0 : HOLD); }
   const catchers = s => s.R.ids.filter(i => i !== s.R.fake && here(s, i)), voters = s => missing(s, s.R.ids, i => s.R.votes[i] !== undefined);
-  function count(s, now) { // caught only when every one of the others points at the Faker. What the Faker votes changes nothing
+  const enough = n => n - (n > 8 ? 2 : n > 5 ? 1 : 0); // right votes that catch the Faker when n others vote: all of them, but in a big group one of them may be wrong, and from ten players on two
+  function count(s, now) { // What the Faker votes changes nothing
     const R = s.R, d = catchers(s); R.hist.push({ kind: R.kind, x: R.task.x, alt: R.kind === 'text' ? R.task.alt : null, ans: R.screen ? { ...R.ans } : null });
-    if (d.length && d.every(i => R.votes[i] === R.fake)) { d.forEach(i => give(s, i, 'caught', 1)); R.end = 'caught'; return go(s, 'sres', now); }
+    if (d.length && d.filter(i => R.votes[i] === R.fake).length >= enough(d.length)) { d.forEach(i => give(s, i, 'caught', 1)); R.end = 'caught'; return go(s, 'sres', now); }
     if (R.try >= TRIES) { give(s, R.fake, 'escape', 2); R.end = 'away'; return go(s, 'sres', now); } go(s, 'smiss', now, s.set.timer ? 8000 : 0);
   }
   const valid = (s, v) => { const k = s.R.kind; return k === 'point' ? s.R.ids.includes(v) : Number.isInteger(v) && v >= 0 && v <= (k === 'hand' ? 1 : k === 'finger' ? 5 : 7); };
@@ -127,7 +128,7 @@
   }
   const written = ['stask', 'scue', 'svote'];
   K.plug('survey', {
-    min: 3, rounds: [3], times: [0, 45, 60, 90], def: s => [3, s.local ? 0 : 60],
+    min: 3, rounds: [3], times: [0, 45, 60, 90, 120], def: s => [3, s.local ? 0 : 60],
     start(s, now) { s.spy = { kinds: shuffle(KINDS), k: 0 }; s.apart = s.local || s.set.where === 'apart' || K.live(s).some(p => p.bot); round(s, now); },
     pending: s => s.phase === 'stask' && s.R.screen ? missing(s, s.R.ids, i => s.R.ans[i] !== undefined) : s.phase === 'svote' ? voters(s) : [],
     act(s, id, a, now, boss) {
@@ -143,13 +144,13 @@
       const late = s.dl && now >= s.dl + ((ph === 'stask' && R.screen) || ph === 'svote' ? LATE : 0); if (ph === 'stask' ? late || (R.screen && !K.pending(s).length) : ph === 'svote' ? late || !voters(s).length : late) { ph === 'stask' ? cue(s, now) : ph === 'scue' ? go(s, 'stalk', now, clock(s)) : ph === 'stalk' ? go(s, 'svote', now, 30000) : ph === 'svote' ? count(s, now) : attempt(s, now); return true; } return false;
     },
     view(s, me, now, v) { // the Faker learns what kind of task it is and nothing more. In the last round the Faker has a question too, just not the same one
-      const R = s.R, ph = s.phase, inn = !!me && R.ids.includes(me), fake = inn && me === R.fake, o = { ids: R.ids, try: R.try, tries: TRIES, kind: R.kind, screen: R.screen, apart: !!s.apart, again: R.again && R.try === 1 }; v.total = s.set.rounds;
+      const R = s.R, ph = s.phase, inn = !!me && R.ids.includes(me), fake = inn && me === R.fake, o = { ids: R.ids, try: R.try, tries: TRIES, kind: R.kind, screen: R.screen, apart: !!s.apart, again: R.again && R.try === 1, need: enough(R.ids.length - 1) }; v.total = s.set.rounds;
       if (ph === 'sres') return Object.assign(o, { who: R.fake, end: R.end, hist: R.hist, pts: R.pts });
       if (inn && ph !== 'smiss') { o.fake = fake; const x = !fake ? R.task.x : R.kind === 'text' ? R.task.alt : null; if (x) o.task = x; }
       if (ph === 'stask' && inn) o.mine = R.ans[me]; if (ph === 'svote' && inn) o.mine = R.votes[me]; if (ph === 'scue') o.at = R.at; if (R.screen && ['stalk', 'svote', 'smiss'].includes(ph)) o.ans = R.ans; if (written.includes(ph)) hush(v, me); return o;
     }
   });
-  K.GAMES.survey.max = 6;
+  K.GAMES.survey.max = K.MAX;
   // Someone who knows the task could give it away in the chat by accident. Only for them, such a message does not go out. The Faker is never told.
   K.tellsTask = (s, id, text) => { const R = s.R; if (s.set.game !== 'survey' || !R || !R.task || s.phase !== 'stalk' || id === R.fake || !R.ids.includes(id)) return false; const t = K.tidy(text), z = t.split(' ').join(''), w = t.split(' ').filter(Boolean); return R.task.x.some(x => { const a = K.tidy(x).split(' ').filter(Boolean).join(' '), b = a.split(' ').join(''); if ([...a].some(han)) return all(Math.max(0, z.length - 5)).some(i => [...z.slice(i, i + 6)].every(han) && b.includes(z.slice(i, i + 6))); return all(Math.max(0, w.length - 3)).some(i => (' ' + a + ' ').includes(' ' + w.slice(i, i + 4).join(' ') + ' ')); }); };
   return K;
